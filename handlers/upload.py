@@ -13,12 +13,17 @@ from telegram.ext import ContextTypes
 
 import ai_queue_service
 import meal_service
+import meal_type_service
 import pdf_extractor
 import recipe_service
 from access_control import owner_only
 from date_utils import next_monday, resolve_day_date
 
+# The extract_plan AI contract (ai_queue/SPEC.md) still speaks English meal_type
+# words - that's an external wire format consumed by a separately-run process, not
+# worth a breaking change. Translate to the internal meal_code right at the boundary.
 _VALID_MEAL_TYPES = ("breakfast", "lunch", "dinner")
+_MEAL_TYPE_TO_CODE = {"breakfast": "BRE", "lunch": "LUN", "dinner": "DIN"}
 
 logger = logging.getLogger(__name__)
 
@@ -63,11 +68,11 @@ def _normalize_days(plan: dict) -> list[dict]:
     return normalized
 
 
-def _next_free_date(conn, meal_date: str, meal_type: str) -> str:
+def _next_free_date(conn, meal_date: str, meal_code: str) -> str:
     """If a meal is already scheduled for this date/meal-type, pushes forward a week at
     a time until a free slot is found, rather than creating a duplicate."""
     current = date.fromisoformat(meal_date)
-    while meal_service.get_meal_by_date_type(conn, current.isoformat(), meal_type) is not None:
+    while meal_service.get_meal_by_date_type(conn, current.isoformat(), meal_code) is not None:
         current += timedelta(days=7)
     return current.isoformat()
 
@@ -92,13 +97,14 @@ def save_extracted_plan(conn, plan: dict, source_filename: str) -> tuple[list[st
             if meal_type not in _VALID_MEAL_TYPES:
                 lines.append(f"  • skipped '{dish_name}': invalid meal type '{meal_type}'")
                 continue
+            meal_code = _MEAL_TYPE_TO_CODE[meal_type]
 
-            target_date = _next_free_date(conn, meal_date, meal_type)
+            target_date = _next_free_date(conn, meal_date, meal_code)
             meal_id = meal_service.add_meal(
                 conn,
                 plan_id=plan_id,
                 meal_date=target_date,
-                meal_type=meal_type,
+                meal_code=meal_code,
                 dish_name=dish_name,
                 description=meal.get("description"),
                 ingredients=meal.get("ingredients"),
@@ -113,7 +119,8 @@ def save_extracted_plan(conn, plan: dict, source_filename: str) -> tuple[list[st
             meal_service.set_recipe_id(conn, meal_id, recipe_id)
 
             note = f" (moved to {target_date}, slot was taken)" if target_date != meal_date else ""
-            lines.append(f"  • {meal_type}: {dish_name}{note}")
+            label = meal_type_service.get_label(conn, meal_code)
+            lines.append(f"  • {label}: {dish_name}{note}")
 
         lines.append("")
 

@@ -1,5 +1,7 @@
 """/recipes: list of saved meals with their recipe id and link editing.
-/addrecipe: manually add a recipe to the plan (also used, pre-filled, by URL import).
+/addrecipe: manually add a recipe to the plan. Also used by /agenda's empty-slot
+"Add new recipe" button, which seeds date/meal_type ahead of time so the flow starts
+straight at the dish_name step (see handlers/plan_query.py's handle_agenda_add_new).
 /add_link: add or overwrite a recipe's link for one language.
 /edit_recipe: view and edit a recipe's per-language names, links, per-100g nutrition
 and notes, with a Scan action that looks up missing links/translations/nutrition.
@@ -17,7 +19,9 @@ from telegram.ext import ContextTypes
 
 import ai_queue_service
 import ingredient_service
+import link_domain_service
 import meal_service
+import meal_type_service
 import recipe_service
 import settings_service
 from access_control import owner_only
@@ -27,9 +31,9 @@ from text_utils import chunk_message
 logger = logging.getLogger(__name__)
 
 _MEAL_TYPE_WORDS = {
-    "colazione": "breakfast", "desayuno": "breakfast", "breakfast": "breakfast",
-    "pranzo": "lunch", "almuerzo": "lunch", "lunch": "lunch",
-    "cena": "dinner", "dinner": "dinner",
+    "colazione": "BRE", "desayuno": "BRE", "breakfast": "BRE",
+    "pranzo": "LUN", "almuerzo": "LUN", "lunch": "LUN",
+    "cena": "DIN", "dinner": "DIN",
 }
 
 _LANGUAGE_WORDS = {
@@ -152,7 +156,7 @@ async def _finalize_new_recipe(update: Update, context: ContextTypes.DEFAULT_TYP
         conn,
         plan_id=plan_id,
         meal_date=pending["date"],
-        meal_type=pending["meal_type"],
+        meal_code=pending["meal_type"],
         dish_name=pending["dish_name"],
         ingredients=pending.get("ingredients"),
         instructions=pending.get("instructions"),
@@ -183,6 +187,7 @@ async def try_handle_new_recipe_step(update: Update, context: ContextTypes.DEFAU
 
     text = update.message.text.strip()
     step = pending["step"]
+    conn = context.bot_data["conn"]
 
     if step == "date":
         resolved = parse_user_date(text)
@@ -193,23 +198,9 @@ async def try_handle_new_recipe_step(update: Update, context: ContextTypes.DEFAU
             return True
         pending["date"] = resolved
         pending["step"] = "meal_type"
-        await update.message.reply_text("Breakfast, lunch or dinner?")
-        return True
-
-    if step == "meal_type":
-        meal_type = parse_meal_type(text)
-        if meal_type is None:
-            await update.message.reply_text("I didn't understand. Write: breakfast, lunch or dinner.")
-            return True
-        pending["meal_type"] = meal_type
-
-        if pending.get("prefilled"):
-            context.user_data.pop("new_recipe", None)
-            await _finalize_new_recipe(update, context, pending)
-            return True
-
-        pending["step"] = "dish_name"
-        await update.message.reply_text("Dish name?")
+        await update.message.reply_text(
+            "Which meal?", reply_markup=meal_type_service.build_picker_keyboard(conn, "newrecipemealtype")
+        )
         return True
 
     if step == "dish_name":
@@ -236,6 +227,20 @@ async def try_handle_new_recipe_step(update: Update, context: ContextTypes.DEFAU
 
     context.user_data.pop("new_recipe", None)
     return False
+
+
+@owner_only
+async def handle_new_recipe_meal_type(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    meal_code = query.data.rsplit("_", 1)[1]
+    pending = context.user_data.get("new_recipe")
+    await query.answer()
+    if pending is None or pending.get("step") != "meal_type":
+        return
+
+    pending["meal_type"] = meal_code
+    pending["step"] = "dish_name"
+    await query.message.reply_text("Dish name?")
 
 
 @owner_only
@@ -341,6 +346,8 @@ def _format_recipe_text(recipe) -> str:
     rating = recipe["rating"]
     lines += ["", f"Rating: {rating}/10" if rating is not None else "Rating: (not set)"]
     lines += ["", f"Notes: {recipe['notes'] or '(empty)'}"]
+    if recipe["tokens_used"] > 0:
+        lines += ["", f"Tokens used (approx.): {recipe['tokens_used']}"]
     return "\n".join(lines)
 
 
@@ -408,20 +415,26 @@ def _enqueue_recipe_scan(conn, chat_id: int, recipe) -> None:
     never touched by Scan. handlers/ai_consumer.py applies the result via
     apply_scan_result() once the response comes back."""
     ingredients = json.loads(recipe["ingredients"]) if recipe["ingredients"] else None
-    ai_queue_service.enqueue(
-        "scan_recipe",
-        chat_id=chat_id,
-        payload={
-            "recipe_id": recipe["id"],
-            "name": recipe["name"],
-            "ingredients": ingredients,
-            "missing_links": [lang for lang in ("it", "es", "en") if not recipe[f"link_{lang}"]],
-            "missing_names": [lang for lang in ("it", "es", "en") if not recipe[f"name_{lang}"]],
-            "needs_nutrition": recipe["calories_per_100g"] is None,
-            "link_it": recipe["link_it"],
-            "needs_ingredients_it": _recipe_needs_ingredients_it(conn, recipe),
-        },
-    )
+    missing_links = [lang for lang in ("it", "es", "en") if not recipe[f"link_{lang}"]]
+
+    payload = {
+        "recipe_id": recipe["id"],
+        "name": recipe["name"],
+        "ingredients": ingredients,
+        "missing_links": missing_links,
+        "missing_names": [lang for lang in ("it", "es", "en") if not recipe[f"name_{lang}"]],
+        "needs_nutrition": recipe["calories_per_100g"] is None,
+        "link_it": recipe["link_it"],
+        "needs_ingredients_it": _recipe_needs_ingredients_it(conn, recipe),
+    }
+
+    if missing_links and settings_service.get_link_search_mode(conn) == "restricted":
+        link_domain_service.refresh_if_stale(conn)
+        payload["allowed_domains"] = {
+            lang: link_domain_service.get_top_domains(conn, lang) for lang in missing_links
+        }
+
+    ai_queue_service.enqueue("scan_recipe", chat_id=chat_id, payload=payload)
 
 
 def apply_scan_result(conn, recipe_id: int, result: dict) -> dict:

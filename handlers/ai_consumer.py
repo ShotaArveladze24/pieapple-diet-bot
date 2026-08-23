@@ -10,6 +10,7 @@ import logging
 from telegram.ext import Application
 
 import ai_queue_service
+import recipe_service
 from handlers import recipe_library, upload
 from text_utils import chunk_message
 
@@ -65,6 +66,8 @@ async def _handle_scan_recipe(app: Application, request: dict, response: dict) -
 
     conn = app.bot_data["conn"]
     summary = recipe_library.apply_scan_result(conn, recipe_id, response.get("result") or {})
+    if response.get("tokens_used"):
+        recipe_service.add_tokens_used(conn, recipe_id, response["tokens_used"])
     parts = []
     if summary["links"]:
         parts.append(f"{summary['links']} link(s)")

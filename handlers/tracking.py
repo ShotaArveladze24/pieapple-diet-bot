@@ -6,9 +6,9 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
 import meal_service
+import meal_type_service
 import recipe_service
 from access_control import owner_only
-from i18n import meal_type_label
 
 
 async def handle_eaten_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -63,7 +63,7 @@ async def _prompt_unlogged_meals(
 
     await update.message.reply_text("Did you stick to the plan for these meals?")
     for meal in pending:
-        label = meal_type_label(meal["meal_type"])
+        label = meal_type_service.get_label(conn, meal["meal_code"])
         keyboard = InlineKeyboardMarkup(
             [
                 [
@@ -103,7 +103,7 @@ async def handle_adherence_response(update: Update, context: ContextTypes.DEFAUL
     status = "eaten_as_planned" if answer == "yes" else "eaten_different"
     meal_service.log_consumption(conn, meal_id, status)
     result_label = "stuck to the plan" if answer == "yes" else "did not stick to the plan"
-    label = meal_type_label(meal["meal_type"])
+    label = meal_type_service.get_label(conn, meal["meal_code"])
     base_text = f"{meal['date']} - {label}: {meal['dish_name']}\nMarked: {result_label}."
 
     # Rating only makes sense for the planned dish itself, so it's only offered when
@@ -128,7 +128,7 @@ async def handle_adherence_rating(update: Update, context: ContextTypes.DEFAULT_
         await query.edit_message_text("This meal no longer exists.")
         return
 
-    label = meal_type_label(meal["meal_type"])
+    label = meal_type_service.get_label(conn, meal["meal_code"])
     base_text = f"{meal['date']} - {label}: {meal['dish_name']}\nMarked: stuck to the plan."
 
     if value != "skip" and meal["recipe_id"] is not None:

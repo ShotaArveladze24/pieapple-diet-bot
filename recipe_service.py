@@ -144,6 +144,14 @@ def set_rating(conn: sqlite3.Connection, recipe_id: int, rating: int | None) -> 
     conn.commit()
 
 
+def add_tokens_used(conn: sqlite3.Connection, recipe_id: int, tokens: int) -> None:
+    """Adds to this recipe's running token-usage total. `tokens` is itself already an
+    approximation - see ai_queue/SPEC.md's `tokens_used` field - so this total is a
+    best-effort estimate, not precise accounting."""
+    conn.execute("UPDATE recipes SET tokens_used = tokens_used + ? WHERE id = ?", (tokens, recipe_id))
+    conn.commit()
+
+
 def link_meal_to_recipe(conn: sqlite3.Connection, dish_name: str, language: str, link: str | None) -> int:
     """Finds or creates the shared recipe for this dish name.
     The given link (if any) is stored under the detected/given language."""

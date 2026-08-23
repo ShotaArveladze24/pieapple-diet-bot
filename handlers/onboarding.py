@@ -44,6 +44,8 @@ HELP_TEXT = (
     "/clear_past - delete past days' recipes\n"
     "/clear_future - delete future days' recipes\n"
     "/language - change the recipe content language (EN/IT/ES)\n"
+    "/link_sources - restrict the AI's missing-link web search to your most-used "
+    "domains per language, or allow any website\n"
     "/report - adherence since the start of last week, with a 1-10 rating prompt "
     "for meals you stuck to the plan for\n\n"
     "Use /addrecipe to add meals manually.\n"

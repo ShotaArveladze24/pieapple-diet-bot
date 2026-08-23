@@ -8,11 +8,24 @@ CREATE TABLE IF NOT EXISTS plans (
     uploaded_at TEXT DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS meal_types (
+    code TEXT PRIMARY KEY,
+    label_it TEXT NOT NULL,
+    label_es TEXT NOT NULL,
+    label_en TEXT NOT NULL,
+    sort_order INTEGER NOT NULL
+);
+
+INSERT OR IGNORE INTO meal_types (code, label_it, label_es, label_en, sort_order) VALUES
+    ('BRE', 'Colazione', 'Desayuno', 'Breakfast', 0),
+    ('LUN', 'Pranzo', 'Almuerzo', 'Lunch', 1),
+    ('DIN', 'Cena', 'Cena', 'Dinner', 2);
+
 CREATE TABLE IF NOT EXISTS meals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     plan_id INTEGER NOT NULL,
     date TEXT NOT NULL,
-    meal_type TEXT NOT NULL CHECK (meal_type IN ('breakfast', 'lunch', 'dinner')),
+    meal_code TEXT NOT NULL REFERENCES meal_types(code),
     dish_name TEXT NOT NULL,
     description TEXT,
     ingredients TEXT,
@@ -22,6 +35,7 @@ CREATE TABLE IF NOT EXISTS meals (
     macros_json TEXT,
     calendar_event_id TEXT,
     is_substitution INTEGER NOT NULL DEFAULT 0,
+    recipe_id INTEGER REFERENCES recipes(id),
     created_at TEXT DEFAULT (datetime('now')),
     FOREIGN KEY (plan_id) REFERENCES plans(id)
 );
@@ -58,6 +72,7 @@ CREATE TABLE IF NOT EXISTS recipes (
     cook_time_minutes INTEGER,
     oven_temperature_c INTEGER,
     rating INTEGER,
+    tokens_used INTEGER NOT NULL DEFAULT 0,
     created_at TEXT DEFAULT (datetime('now'))
 );
 
@@ -103,3 +118,11 @@ CREATE TABLE IF NOT EXISTS meal_photos (
 CREATE INDEX IF NOT EXISTS idx_recipe_ingredients_it_recipe ON recipe_ingredients_it(recipe_id);
 CREATE INDEX IF NOT EXISTS idx_recipe_ingredients_it_ingredient ON recipe_ingredients_it(ingredient_id);
 CREATE INDEX IF NOT EXISTS idx_meal_photos_user ON meal_photos(telegram_user_id);
+
+CREATE TABLE IF NOT EXISTS link_domain_stats (
+    language TEXT NOT NULL,
+    domain TEXT NOT NULL,
+    recipe_count INTEGER NOT NULL,
+    computed_at TEXT NOT NULL,
+    PRIMARY KEY (language, domain)
+);

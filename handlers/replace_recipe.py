@@ -6,11 +6,10 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
 import meal_service
+import meal_type_service
 import recipe_service
 from access_control import owner_only
 from date_utils import parse_user_date
-from handlers.recipe_library import parse_meal_type
-from i18n import meal_type_label
 
 
 def _list_recipes_text(conn) -> str | None:
@@ -62,54 +61,61 @@ async def try_handle_replace_step(update: Update, context: ContextTypes.DEFAULT_
             return True
         pending["date"] = resolved
         pending["step"] = "meal_type"
-        await update.message.reply_text("Breakfast, lunch or dinner?")
-        return True
-
-    if step == "meal_type":
-        meal_type = parse_meal_type(text)
-        if meal_type is None:
-            await update.message.reply_text("I didn't understand. Write: breakfast, lunch or dinner.")
-            return True
-        pending["meal_type"] = meal_type
-        context.user_data.pop("awaiting_replace", None)
-        await _apply_replacement(update, context, pending)
+        await update.message.reply_text(
+            "Which meal?", reply_markup=meal_type_service.build_picker_keyboard(conn, "replacemealtype")
+        )
         return True
 
     context.user_data.pop("awaiting_replace", None)
     return False
 
 
-async def _apply_replacement(update: Update, context: ContextTypes.DEFAULT_TYPE, pending: dict) -> None:
+@owner_only
+async def handle_replace_meal_type_pick(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    meal_code = query.data.rsplit("_", 1)[1]
+    pending = context.user_data.get("awaiting_replace")
+    await query.answer()
+    if pending is None or pending.get("step") != "meal_type":
+        return
+
+    pending["meal_type"] = meal_code
+    context.user_data.pop("awaiting_replace", None)
+    await _apply_replacement(query.message, context, pending)
+
+
+async def assign_recipe_to_slot(conn, meal_date: str, meal_code: str, recipe) -> tuple[int, bool]:
+    """Assigns `recipe` to the date+slot, creating the meal row if none exists yet.
+    Returns (meal_id, was_created). Shared by /replace_recipe's flow and /agenda's
+    empty-slot picker (handlers/plan_query.py)."""
+    link = recipe_service.pick_display_link(recipe)
+    existing = meal_service.get_meal_by_date_type(conn, meal_date, meal_code)
+    if existing is None:
+        plan_id = meal_service.get_or_create_manual_plan(conn)
+        meal_id = meal_service.add_meal(
+            conn, plan_id=plan_id, meal_date=meal_date, meal_code=meal_code,
+            dish_name=recipe["name"], recipe_link=link,
+        )
+        meal_service.apply_recipe_choice(conn, meal_id, recipe, link)
+        return meal_id, True
+
+    meal_service.apply_recipe_choice(conn, existing["id"], recipe, link)
+    return existing["id"], False
+
+
+async def _apply_replacement(message, context: ContextTypes.DEFAULT_TYPE, pending: dict) -> None:
     conn = context.bot_data["conn"]
     recipe = recipe_service.get_recipe(conn, pending["recipe_id"])
     if recipe is None:
-        await update.message.reply_text("That recipe no longer exists.")
+        await message.reply_text("That recipe no longer exists.")
         return
 
-    link = recipe_service.pick_display_link(recipe)
-    existing_meal = meal_service.get_meal_by_date_type(conn, pending["date"], pending["meal_type"])
-    label = meal_type_label(pending["meal_type"])
+    was_scheduled = meal_service.get_meal_by_date_type(conn, pending["date"], pending["meal_type"]) is not None
+    await assign_recipe_to_slot(conn, pending["date"], pending["meal_type"], recipe)
+    label = meal_type_service.get_label(conn, pending["meal_type"])
+    prefix = "Replaced with" if was_scheduled else "Nothing was scheduled there — added"
 
-    if existing_meal is None:
-        plan_id = meal_service.get_or_create_manual_plan(conn)
-        meal_id = meal_service.add_meal(
-            conn,
-            plan_id=plan_id,
-            meal_date=pending["date"],
-            meal_type=pending["meal_type"],
-            dish_name=recipe["name"],
-            recipe_link=link,
-        )
-        meal_service.apply_recipe_choice(conn, meal_id, recipe, link)
-        prefix = "Nothing was scheduled there — added"
-    else:
-        meal_id = existing_meal["id"]
-        meal_service.apply_recipe_choice(conn, meal_id, recipe, link)
-        prefix = "Replaced with"
-
-    await update.message.reply_text(
-        f"{prefix} {recipe['name']} for {label} on {pending['date']}."
-    )
+    await message.reply_text(f"{prefix} {recipe['name']} for {label} on {pending['date']}.")
 
 
 @owner_only
@@ -160,7 +166,7 @@ async def handle_replace_pick(update: Update, context: ContextTypes.DEFAULT_TYPE
     link = recipe_service.pick_display_link(recipe)
     meal_service.apply_recipe_choice(conn, meal_id, recipe, link)
 
-    label = meal_type_label(meal["meal_type"])
+    label = meal_type_service.get_label(conn, meal["meal_code"])
     await query.edit_message_text(f"Replaced with {recipe['name']} for {label} on {meal['date']}.")
 
 

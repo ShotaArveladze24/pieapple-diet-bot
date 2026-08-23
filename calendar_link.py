@@ -7,9 +7,9 @@ from urllib.parse import urlencode
 from config import TIMEZONE
 
 MEAL_TIMES = {
-    "breakfast": (7, 0),
-    "lunch": (12, 30),
-    "dinner": (19, 0),
+    "BRE": (7, 0),
+    "LUN": (12, 30),
+    "DIN": (19, 0),
 }
 _MEAL_DURATION_MINUTES = 30
 
@@ -34,7 +34,7 @@ def build_event_link(
     return "https://calendar.google.com/calendar/render?" + urlencode(params)
 
 
-def build_meal_reminder_link(meal_type: str, meal_date: str, dish_name: str) -> str:
+def build_meal_reminder_link(meal_code: str, meal_date: str, dish_name: str) -> str:
     """Prefilled link for a specific scheduled meal: dish name as title, at that
     meal type's usual time (07:00 breakfast, 12:30 lunch, 19:00 dinner)."""
-    return build_event_link(dish_name, meal_date, MEAL_TIMES[meal_type], _MEAL_DURATION_MINUTES)
+    return build_event_link(dish_name, meal_date, MEAL_TIMES[meal_code], _MEAL_DURATION_MINUTES)

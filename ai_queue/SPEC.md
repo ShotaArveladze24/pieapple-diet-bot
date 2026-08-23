@@ -50,6 +50,13 @@ file silently, always write a response:
 { "id": "1737012345_a1b2c3d4", "result": null, "error": "short human-readable reason" }
 ```
 
+Any response may also carry an optional `"tokens_used"` integer - a best-effort
+average token count for the consumer run that produced it, split evenly across
+however many requests that run processed. This isn't something you (the consumer)
+produce - `deploy/apply_token_usage.py` patches it in afterward from `claude -p
+--output-format json`'s own usage figures, since a single run can service several
+requests at once and there's no way to attribute the total precisely to just one.
+
 ---
 
 ## Type: `extract_plan`
@@ -127,7 +134,8 @@ already populated and must not be touched.
   "missing_names": ["en"],
   "needs_nutrition": true,
   "link_it": "https://...",
-  "needs_ingredients_it": true
+  "needs_ingredients_it": true,
+  "allowed_domains": { "es": ["dominio1.com"], "en": [] }
 }
 ```
 
@@ -138,11 +146,20 @@ already populated and must not be touched.
 - `link_it` is the recipe's saved Italian link, or `null` if none is saved.
 - `needs_ingredients_it` is `true` only if the recipe has an Italian link but no
   Italian ingredient list saved yet.
+- `allowed_domains` is optional (present only when the user has restricted link
+  search to save tokens - see `/link_sources`). When present, it's keyed by a subset
+  of `missing_links`' languages; a language not listed (or the whole field
+  absent/null) means search freely for that language, same as before.
 
 **Task:**
-- For each language in `missing_links`: search the web for a page with the recipe for
-  `name` in that language, and return its URL. Skip a language rather than guessing if
-  nothing suitable turns up.
+- For each language in `missing_links`: if `allowed_domains` restricts that language,
+  search/fetch ONLY within those domains (e.g. a `site:domain.com` style query) and
+  skip the language if nothing suitable turns up there - do not fall back to an open
+  web search. An empty domain list for a language means no trusted domain is known
+  yet for it - skip it this round rather than opening up. Otherwise (language not
+  restricted), search the web for a page with the recipe for `name` in that language,
+  and return its URL - skip a language rather than guessing if nothing suitable turns
+  up.
 - For each language in `missing_names`: translate `name` into that language (a concise
   name as it would appear in a cookbook); if it's already in that language, return it
   unchanged, possibly with more natural spelling.

@@ -16,4 +16,30 @@
 set -eu
 cd "$(dirname "$0")/.."
 CLAUDE_BIN="${CLAUDE_BIN:-$HOME/.npm-global/bin/claude}"
-"$CLAUDE_BIN" -p "$(cat ai_queue/CONSUMER_PROMPT.md)"
+
+# Requests with no response yet are what this run is about to process (per
+# CONSUMER_PROMPT.md's own definition of "pending") - remembered up front so the
+# run's total token usage can be spread evenly across them afterward (see
+# deploy/apply_token_usage.py and ai_queue/SPEC.md's tokens_used field).
+pending_ids=""
+if [ -d data/ai_queue/requests ]; then
+    for f in data/ai_queue/requests/*.json; do
+        [ -e "$f" ] || continue
+        id=$(basename "$f" .json)
+        [ -e "data/ai_queue/responses/$id.json" ] && continue
+        pending_ids="$pending_ids $id"
+    done
+fi
+
+# --output-format json is what exposes token usage for this invocation - captured to
+# a temp file rather than a shell argument to avoid any quoting/escaping risk.
+tmpfile=$(mktemp)
+trap 'rm -f "$tmpfile"' EXIT
+"$CLAUDE_BIN" -p --output-format json "$(cat ai_queue/CONSUMER_PROMPT.md)" > "$tmpfile"
+cat "$tmpfile"
+
+if [ -n "$pending_ids" ]; then
+    # Deliberately unquoted - word-splitting is safe here, ids are always
+    # timestamp_hexhex with no special characters.
+    python3 deploy/apply_token_usage.py "$tmpfile" $pending_ids
+fi

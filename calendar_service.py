@@ -11,9 +11,9 @@ from config import GOOGLE_CALENDAR_ID, GOOGLE_TOKEN_PATH, TIMEZONE
 SCOPES = ["https://www.googleapis.com/auth/calendar.events"]
 
 _MEAL_TIMES = {
-    "breakfast": (7, 0),
-    "lunch": (12, 30),
-    "dinner": (19, 0),
+    "BRE": (7, 0),
+    "LUN": (12, 30),
+    "DIN": (19, 0),
 }
 _MEAL_DURATION_MINUTES = 30
 

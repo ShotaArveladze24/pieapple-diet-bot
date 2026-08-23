@@ -21,6 +21,7 @@ def init_db(conn: sqlite3.Connection) -> None:
     conn.commit()
     _migrate_add_recipe_id_column(conn)
     _migrate_add_recipe_edit_columns(conn)
+    _migrate_meal_type_to_meal_code(conn)
 
 
 def _migrate_add_recipe_id_column(conn: sqlite3.Connection) -> None:
@@ -49,8 +50,73 @@ def _migrate_add_recipe_edit_columns(conn: sqlite3.Connection) -> None:
         "cook_time_minutes": "INTEGER",
         "oven_temperature_c": "INTEGER",
         "rating": "INTEGER",
+        "tokens_used": "INTEGER NOT NULL DEFAULT 0",
     }
     for column, col_type in new_columns.items():
         if column not in columns:
             conn.execute(f"ALTER TABLE recipes ADD COLUMN {column} {col_type}")
     conn.commit()
+
+
+def _migrate_meal_type_to_meal_code(conn: sqlite3.Connection) -> None:
+    """Rebuilds `meals` to replace the old meal_type CHECK column (English words) with
+    meal_code, a real foreign key into the new meal_types translation table. SQLite
+    can't reliably alter a CHECK/REFERENCES constraint in place, so this does a full
+    rebuild, following SQLite's own documented safe procedure: build the replacement
+    under a temporary name, DROP the old table (never RENAME it away), then RENAME the
+    replacement into the final name. Renaming the OLD table away first would be wrong -
+    SQLite auto-rewrites other tables' REFERENCES clauses to follow a renamed table (so
+    consumption_log's `REFERENCES meals(id)` would silently start pointing at the
+    doomed old table instead of staying on `meals`), which breaks the later DROP under
+    foreign-key enforcement. Foreign key enforcement is toggled off for the duration
+    since it can't be changed while a transaction is open. Only runs once - later calls
+    see meal_code already present and no-op."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(meals)")}
+    if "meal_code" in columns:
+        return
+
+    conn.execute("PRAGMA foreign_keys = OFF")
+    conn.execute("BEGIN")
+    try:
+        conn.execute(
+            """CREATE TABLE meals_new (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   plan_id INTEGER NOT NULL,
+                   date TEXT NOT NULL,
+                   meal_code TEXT NOT NULL REFERENCES meal_types(code),
+                   dish_name TEXT NOT NULL,
+                   description TEXT,
+                   ingredients TEXT,
+                   instructions TEXT,
+                   recipe_link TEXT,
+                   calories INTEGER,
+                   macros_json TEXT,
+                   calendar_event_id TEXT,
+                   is_substitution INTEGER NOT NULL DEFAULT 0,
+                   recipe_id INTEGER REFERENCES recipes(id),
+                   created_at TEXT DEFAULT (datetime('now')),
+                   FOREIGN KEY (plan_id) REFERENCES plans(id)
+               )"""
+        )
+        conn.execute(
+            """INSERT INTO meals_new (id, plan_id, date, meal_code, dish_name, description,
+                                       ingredients, instructions, recipe_link, calories, macros_json,
+                                       calendar_event_id, is_substitution, recipe_id, created_at)
+               SELECT id, plan_id, date,
+                      CASE meal_type WHEN 'breakfast' THEN 'BRE' WHEN 'lunch' THEN 'LUN' ELSE 'DIN' END,
+                      dish_name, description, ingredients, instructions, recipe_link, calories,
+                      macros_json, calendar_event_id, is_substitution, recipe_id, created_at
+               FROM meals"""
+        )
+        conn.execute("DROP TABLE meals")
+        conn.execute("ALTER TABLE meals_new RENAME TO meals")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_meals_plan_date ON meals(plan_id, date)")
+        bad_fks = conn.execute("PRAGMA foreign_key_check").fetchall()
+        if bad_fks:
+            raise RuntimeError(f"meal_code migration left dangling foreign keys: {bad_fks}")
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")

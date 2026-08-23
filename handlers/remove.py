@@ -5,8 +5,8 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
 import meal_service
+import meal_type_service
 from access_control import owner_only
-from i18n import meal_type_label
 
 
 @owner_only
@@ -22,7 +22,7 @@ async def remove_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         await update.message.reply_text(f"No scheduled meal found with id {meal_id}.")
         return
 
-    label = meal_type_label(meal["meal_type"])
+    label = meal_type_service.get_label(conn, meal["meal_code"])
     keyboard = InlineKeyboardMarkup([[
         InlineKeyboardButton("Confirm", callback_data=f"removeconfirm_{meal_id}"),
         InlineKeyboardButton("Cancel", callback_data=f"removecancel_{meal_id}"),
@@ -46,7 +46,7 @@ async def handle_remove_confirm(update: Update, context: ContextTypes.DEFAULT_TY
         return
 
     meal_service.delete_meal(conn, meal_id)
-    label = meal_type_label(meal["meal_type"])
+    label = meal_type_service.get_label(conn, meal["meal_code"])
     await query.edit_message_text(f"Removed {label} on {meal['date']}: {meal['dish_name']}.")
 
 

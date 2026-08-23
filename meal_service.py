@@ -32,7 +32,7 @@ def add_meal(
     conn: sqlite3.Connection,
     plan_id: int,
     meal_date: str,
-    meal_type: str,
+    meal_code: str,
     dish_name: str,
     description: str | None = None,
     ingredients: list[str] | None = None,
@@ -43,13 +43,13 @@ def add_meal(
 ) -> int:
     cursor = conn.execute(
         """INSERT INTO meals
-           (plan_id, date, meal_type, dish_name, description, ingredients, instructions,
+           (plan_id, date, meal_code, dish_name, description, ingredients, instructions,
             recipe_link, calories, macros_json)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             plan_id,
             meal_date,
-            meal_type,
+            meal_code,
             dish_name,
             description,
             json.dumps(ingredients, ensure_ascii=False) if ingredients else None,
@@ -72,15 +72,15 @@ def get_plan(conn: sqlite3.Connection, plan_id: int) -> sqlite3.Row | None:
 
 
 def list_meals_for_date(conn: sqlite3.Connection, meal_date: str) -> list[sqlite3.Row]:
-    order = "CASE meal_type WHEN 'breakfast' THEN 0 WHEN 'lunch' THEN 1 ELSE 2 END"
+    order = "CASE meal_code WHEN 'BRE' THEN 0 WHEN 'LUN' THEN 1 ELSE 2 END"
     return conn.execute(
         f"SELECT * FROM meals WHERE date = ? ORDER BY {order}", (meal_date,)
     ).fetchall()
 
 
-def get_meal_by_date_type(conn: sqlite3.Connection, meal_date: str, meal_type: str) -> sqlite3.Row | None:
+def get_meal_by_date_type(conn: sqlite3.Connection, meal_date: str, meal_code: str) -> sqlite3.Row | None:
     return conn.execute(
-        "SELECT * FROM meals WHERE date = ? AND meal_type = ?", (meal_date, meal_type)
+        "SELECT * FROM meals WHERE date = ? AND meal_code = ?", (meal_date, meal_code)
     ).fetchone()
 
 
@@ -122,7 +122,7 @@ def delete_meal(conn: sqlite3.Connection, meal_id: int) -> None:
 def list_meals_for_range(
     conn: sqlite3.Connection, start_date: str, end_date: str
 ) -> list[sqlite3.Row]:
-    order = "date, CASE meal_type WHEN 'breakfast' THEN 0 WHEN 'lunch' THEN 1 ELSE 2 END"
+    order = "date, CASE meal_code WHEN 'BRE' THEN 0 WHEN 'LUN' THEN 1 ELSE 2 END"
     return conn.execute(
         f"SELECT * FROM meals WHERE date BETWEEN ? AND ? ORDER BY {order}",
         (start_date, end_date),
@@ -210,11 +210,11 @@ def log_consumption(
 
 
 def reschedule_meal(conn: sqlite3.Connection, meal_id: int, new_date: str) -> str:
-    """Moves a meal to a new date, keeping its meal_type slot. If that slot is already
+    """Moves a meal to a new date, keeping its meal_code slot. If that slot is already
     occupied on the target date, swaps dates with the occupying meal instead of
     overwriting it, so no meal is silently lost. Returns 'swapped' or 'moved'."""
     meal = get_meal(conn, meal_id)
-    occupying = get_meal_by_date_type(conn, new_date, meal["meal_type"])
+    occupying = get_meal_by_date_type(conn, new_date, meal["meal_code"])
 
     if occupying is not None and occupying["id"] != meal_id:
         conn.execute("UPDATE meals SET date = ? WHERE id = ?", (meal["date"], occupying["id"]))

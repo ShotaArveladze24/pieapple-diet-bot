@@ -6,10 +6,10 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 import meal_service
+import meal_type_service
 from access_control import owner_only
 from date_utils import parse_user_date
 from handlers.recipe_library import parse_meal_type
-from i18n import meal_type_label
 
 
 @owner_only
@@ -48,7 +48,7 @@ async def try_handle_reschedule_step(update: Update, context: ContextTypes.DEFAU
         meal = meal_service.get_meal_by_date_type(conn, pending["source_date"], meal_type)
         if meal is None:
             context.user_data.pop("awaiting_reschedule", None)
-            label = meal_type_label(meal_type)
+            label = meal_type_service.get_label(conn, meal_type)
             await update.message.reply_text(f"No {label.lower()} scheduled on {pending['source_date']}.")
             return True
         pending["meal_id"] = meal["id"]
@@ -71,7 +71,7 @@ async def try_handle_reschedule_step(update: Update, context: ContextTypes.DEFAU
 
         context.user_data.pop("awaiting_reschedule", None)
         outcome = meal_service.reschedule_meal(conn, pending["meal_id"], resolved)
-        label = meal_type_label(pending["meal_type"])
+        label = meal_type_service.get_label(conn, pending["meal_type"])
         if outcome == "swapped":
             await update.message.reply_text(
                 f"{label} swapped between {pending['source_date']} and {resolved} "

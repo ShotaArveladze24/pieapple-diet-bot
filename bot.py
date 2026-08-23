@@ -19,6 +19,7 @@ from handlers import (
     clear,
     day_off,
     ingredients_it,
+    link_sources,
     meal_photo,
     nutrition,
     onboarding,
@@ -97,6 +98,9 @@ def build_application() -> Application:
     )
     application.add_handler(CommandHandler("language", onboarding.language_start, filters=owner_filter))
     application.add_handler(
+        CommandHandler("link_sources", link_sources.link_sources_start, filters=owner_filter)
+    )
+    application.add_handler(
         CommandHandler("replace_recipe", replace_recipe.replace_recipe_start, filters=owner_filter)
     )
     application.add_handler(
@@ -122,7 +126,31 @@ def build_application() -> Application:
         CallbackQueryHandler(plan_query.handle_agenda_slot, pattern=r"^agendaslot_\d+$")
     )
     application.add_handler(
-        CallbackQueryHandler(plan_query.handle_agenda_empty, pattern=r"^agendaempty$")
+        CallbackQueryHandler(
+            plan_query.handle_agenda_empty, pattern=r"^agendaempty_\d{4}-\d{2}-\d{2}_(BRE|LUN|DIN)$"
+        )
+    )
+    application.add_handler(
+        CallbackQueryHandler(
+            plan_query.handle_agenda_assign,
+            pattern=r"^agendaassign_\d{4}-\d{2}-\d{2}_(BRE|LUN|DIN)_\d+$",
+        )
+    )
+    application.add_handler(
+        CallbackQueryHandler(
+            plan_query.handle_agenda_add_new, pattern=r"^agendaaddnew_\d{4}-\d{2}-\d{2}_(BRE|LUN|DIN)$"
+        )
+    )
+    application.add_handler(CallbackQueryHandler(plan_query.handle_agenda_skip, pattern=r"^agendaskip$"))
+    application.add_handler(
+        CallbackQueryHandler(
+            recipe_library.handle_new_recipe_meal_type, pattern=r"^newrecipemealtype_(BRE|LUN|DIN)$"
+        )
+    )
+    application.add_handler(
+        CallbackQueryHandler(
+            replace_recipe.handle_replace_meal_type_pick, pattern=r"^replacemealtype_(BRE|LUN|DIN)$"
+        )
     )
     application.add_handler(
         CallbackQueryHandler(substitution.handle_substitute_request, pattern=r"^substitute_\d+$")
@@ -192,6 +220,9 @@ def build_application() -> Application:
     )
     application.add_handler(
         CallbackQueryHandler(onboarding.handle_set_language, pattern=r"^setlang_(en|it|es)$")
+    )
+    application.add_handler(
+        CallbackQueryHandler(link_sources.handle_set_link_source, pattern=r"^linksrc_(any|restricted)$")
     )
     application.add_handler(
         CallbackQueryHandler(tracking.handle_adherence_response, pattern=r"^adherence_(yes|no)_\d+$")

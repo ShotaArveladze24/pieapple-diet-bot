@@ -10,7 +10,9 @@ work and finish. Run non-interactively; do not modify any file outside `data/ai_
      in SPEC.md.
    - `scan_recipe`: use web search to find missing recipe links, translate the dish
      name into missing languages, and/or estimate per-100g nutrition, as described in
-     SPEC.md - only for the fields listed as missing in the payload. Also, when
+     SPEC.md - only for the fields listed as missing in the payload. If `payload`
+     includes `allowed_domains` for a language, restrict that language's link search
+     to those domains instead of an open search (see SPEC.md). Also, when
      `needs_ingredients_it` is true, fetch `link_it` (that single page only, no web
      search) and scrape its Italian ingredient list (name + quantity pairs).
 4. Write the result to `data/ai_queue/responses/<same id>.json`, matching the response
@@ -23,3 +25,6 @@ work and finish. Run non-interactively; do not modify any file outside `data/ai_
    itself archives consumed pairs on its own schedule.
 
 When done, print a one-line summary: how many requests were processed and of what type.
+This run is invoked with `--output-format json` (see deploy/run_ai_consumer.sh), so
+that summary ends up inside the JSON's `result` field rather than as bare stdout -
+nothing you need to do differently, just don't be surprised it's wrapped.
