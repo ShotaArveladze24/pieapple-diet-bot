@@ -1,0 +1,16 @@
+[Unit]
+Description=PieappleDietBot web app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ciccunitt
+WorkingDirectory=/home/ciccunitt/pieapple-diet-bot
+# Bound to localhost only: Tailscale Funnel is what exposes it, over HTTPS.
+ExecStart=/home/ciccunitt/pieapple-diet-bot/.venv/bin/uvicorn web.app:create_app --factory --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

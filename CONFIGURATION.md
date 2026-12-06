@@ -24,6 +24,10 @@ SQLite database are all gitignored.
 | `AI_QUEUE_DIR` | `data/ai_queue` | Where PDF-extraction and recipe-scan request/response JSON files are exchanged with the external Claude Code consumer — no API key, see [ai_queue/SPEC.md](ai_queue/SPEC.md) |
 | `MEAL_PHOTOS_DIR` | `data/meal_photos` | Where `/upload_photo` saves meal photos locally, one subfolder per Telegram user id — persists even if the Telegram message is later deleted |
 | `TIMEZONE` | `Europe/Rome` | IANA timezone used when creating Calendar events (e.g. `America/New_York`). Separate from the host machine's system timezone, which the bot also relies on for "today"/day-off/next-Monday logic — make sure the two agree |
+| `TELEGRAM_BOT_USERNAME` | `PieappleDietBot` | Web app only: the bot's username (without `@`) for the Telegram Login button |
+| `WEB_SESSION_SECRET` | *(derived from the bot token)* | Web app only: secret that signs the login cookie. Set your own random value so rotating the bot token does not log you out |
+| `WEB_COOKIE_SECURE` | `1` | Web app only: marks the login cookie HTTPS-only. Set `0` only to test over plain HTTP |
+| `WEB_SESSION_DAYS` | `30` | Web app only: how long a login lasts |
 
 No Anthropic API key is used anywhere in this bot. PDF plan extraction and recipe
 Scan (`/scan`, `/scan_week`, `/scan_all`, and `/edit_recipe`'s Scan button) queue a

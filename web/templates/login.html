@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Sign in - Pieapple{% endblock %}
+{% block content %}
+<section class="login">
+  <h1 class="brand">Pieapple</h1>
+  <p class="lede">Your meal plan, recipes, groceries and tasks. Sign in with the Telegram account you use for the bot.</p>
+  {% if error %}<p class="flash flash-error" role="alert">{{ error }}</p>{% endif %}
+  <div class="login-button">
+    <script async src="https://telegram.org/js/telegram-widget.js?22"
+            data-telegram-login="{{ bot_username }}" data-size="large" data-radius="10"
+            data-auth-url="/auth/telegram" data-request-access="write"></script>
+  </div>
+  <p class="hint">Only accounts allowed on the bot can sign in. Telegram needs this page's address registered with @BotFather (<code>/setdomain</code>).</p>
+</section>
+{% endblock %}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F5F6F2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F1A1D" media="(prefers-color-scheme: dark)">
+  <title>{% block title %}Pieapple{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body{% if user_id %} class="has-nav"{% endif %}>
+  <main class="wrap">
+    {% if flash %}<p class="flash flash-{{ flash.kind }}" role="status">{{ flash.message }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  {% if user_id %}
+  <nav class="tabbar" aria-label="Main">
+    {% for key, href, label in tabs %}
+    <a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+</body>
+</html>

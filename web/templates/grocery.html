@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Groceries - Pieapple{% endblock %}
+{% block content %}
+{% macro item(i) %}
+<li class="gitem{% if i.checked %} is-checked{% endif %}">
+  <form method="post" action="/grocery/tick" data-tick>
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="week_start" value="{{ data.week_start }}">
+    <input type="hidden" name="item_key" value="{{ i.key }}">
+    <input type="hidden" name="checked" value="{{ '0' if i.checked else '1' }}">
+    <button class="gbtn" aria-pressed="{{ 'true' if i.checked else 'false' }}">
+      <span class="tick{% if i.checked %} is-on{% endif %}" aria-hidden="true"></span>
+      <span class="gname">{{ i.name }}</span>
+      {% if i.quantities %}<span class="gqty">{{ i.quantities|join(' + ') }}</span>{% endif %}
+    </button>
+  </form>
+  <details class="gmeals"><summary>Used in {{ i.meals|length }} meal{{ 's' if i.meals|length != 1 }}</summary>
+    <ul class="plain">{% for m in i.meals %}<li>{{ m.dish }} <span class="muted">{{ m.date }}</span></li>{% endfor %}</ul>
+  </details>
+</li>
+{% endmacro %}
+<header class="pagehead">
+  <h1>Groceries</h1>
+  <p class="muted">{{ data.week_start }} to {{ data.week_end }} - {{ data.meal_count }} meal{{ 's' if data.meal_count != 1 }}</p>
+</header>
+<div class="pager">
+  <a class="btn btn-quiet" href="/grocery?week={{ prev_week }}">Previous week</a>
+  {% if data.week_start != this_week %}<a class="btn btn-quiet" href="/grocery?week={{ this_week }}">This week</a>{% endif %}
+  <a class="btn btn-quiet" href="/grocery?week={{ next_week }}">Next week</a>
+</div>
+
+{% if data.items %}
+  <p class="muted">{{ open_items|length }} to buy{% if done_items %}, {{ done_items|length }} in the basket{% endif %}. Identical ingredients are merged across meals; days off are skipped.</p>
+  {% if open_items %}<ul class="glist">{% for i in open_items %}{{ item(i) }}{% endfor %}</ul>
+  {% else %}<p class="empty">Everything is ticked off.</p>{% endif %}
+  {% if done_items %}
+  <details class="section" open>
+    <summary>In the basket ({{ done_items|length }})</summary>
+    <ul class="glist">{% for i in done_items %}{{ item(i) }}{% endfor %}</ul>
+    <form method="post" action="/grocery/reset"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="week_start" value="{{ data.week_start }}"><button class="btn btn-quiet">Untick everything</button></form>
+  </details>
+  {% endif %}
+{% else %}
+  <p class="empty">No groceries for this week. Plan some meals with ingredients, or check another week.</p>
+{% endif %}
+
+{% if data.no_ingredients %}
+<section class="section">
+  <h2>Missing ingredient lists</h2>
+  <p class="muted">These planned meals have no ingredients saved, so they are not in the list above. Run /scan_ingredienti_IT in the bot to fill them in.</p>
+  <ul class="plain">{% for m in data.no_ingredients %}<li>{{ m.dish }} <span class="muted">{{ m.date }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

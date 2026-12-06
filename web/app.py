@@ -1,0 +1,102 @@
+"""App factory + login/logout routes.
+
+Run (on the Pi, next to the bot):
+    .venv/bin/uvicorn web.app:create_app --factory --host 127.0.0.1 --port 8000
+then expose it with `tailscale funnel 8000` (see README, "Web app")."""
+
+import hashlib
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
+
+import config
+import db
+from web import deps, telegram_login
+from web.deps import NotAuthenticated, redirect, render
+
+
+def _session_secret() -> str:
+    if config.WEB_SESSION_SECRET:
+        return config.WEB_SESSION_SECRET
+    if not config.TELEGRAM_BOT_TOKEN:
+        raise RuntimeError("Set WEB_SESSION_SECRET (or TELEGRAM_BOT_TOKEN) in .env before starting the web app.")
+    # Derived, so a fresh install works with no extra setting; domain-separated from the
+    # token Telegram itself uses to sign the login data.
+    return hashlib.sha256(f"pieapple-web-session:{config.TELEGRAM_BOT_TOKEN}".encode()).hexdigest()
+
+
+def create_app(conn_factory=None, session_secret: str | None = None) -> FastAPI:
+    app = FastAPI(title="PieappleDietBot", docs_url=None, redoc_url=None, openapi_url=None)
+
+    def default_factory():
+        conn = db.get_connection()
+        db.init_db(conn)
+        return conn
+
+    app.state.conn_factory = conn_factory or default_factory
+    if conn_factory is None:
+        conn = default_factory()  # create/migrate tables once at startup
+        conn.close()
+
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=session_secret or _session_secret(),
+        max_age=config.WEB_SESSION_DAYS * 86400,
+        same_site="lax",
+        https_only=config.WEB_COOKIE_SECURE,
+        session_cookie="pieapple_session",
+    )
+    app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
+
+    @app.exception_handler(NotAuthenticated)
+    async def _to_login(request: Request, exc: NotAuthenticated):
+        return RedirectResponse("/login", status_code=303)
+
+    @app.exception_handler(HTTPException)
+    async def _http_error(request: Request, exc: HTTPException):
+        if exc.status_code in (403, 404):
+            return render(request, "error.html", status_code=exc.status_code, title=(
+                "Page not found" if exc.status_code == 404 else "Request blocked"
+            ), detail=exc.detail if exc.status_code == 403 else "That page does not exist.")
+        return HTMLResponse(str(exc.detail), status_code=exc.status_code)
+
+    @app.get("/", include_in_schema=False)
+    def index():
+        return redirect("/plan")
+
+    @app.get("/login", response_class=HTMLResponse)
+    def login_page(request: Request):
+        if request.session.get("user_id") is not None:
+            return redirect("/plan")
+        return render(request, "login.html", bot_username=config.TELEGRAM_BOT_USERNAME)
+
+    @app.get("/auth/telegram")
+    def telegram_callback(request: Request):
+        data = dict(request.query_params)
+        try:
+            user_id = telegram_login.verify(data, config.TELEGRAM_BOT_TOKEN or "")
+        except telegram_login.LoginError as exc:
+            return render(request, "login.html", status_code=401, bot_username=config.TELEGRAM_BOT_USERNAME,
+                          error=str(exc))
+        if config.ALLOWED_TELEGRAM_IDS and user_id not in config.ALLOWED_TELEGRAM_IDS:
+            return render(request, "login.html", status_code=403, bot_username=config.TELEGRAM_BOT_USERNAME,
+                          error="This Telegram account is not authorized to use PieappleDietBot.")
+        request.session.clear()  # new session on login
+        request.session["user_id"] = user_id
+        request.session["name"] = data.get("first_name") or data.get("username") or ""
+        return redirect("/plan")
+
+    @app.post("/logout", dependencies=deps.post_deps)
+    def logout(request: Request):
+        request.session.clear()
+        return redirect("/login")
+
+    from web import grocery, more, plan, recipes, todo  # noqa: E402  (routers need deps above)
+
+    for module in (plan, recipes, todo, grocery, more):
+        app.include_router(module.router)
+
+    return app

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}To do - Pieapple{% endblock %}
+{% block content %}
+<header class="pagehead"><h1>To do</h1><p class="muted">{{ open_tasks|length }} open</p></header>
+
+<details class="addbox"{% if not open_tasks %} open{% endif %}>
+  <summary>Add a task</summary>
+  <form method="post" action="/todo/add" class="panel stack">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <label>Task <input type="text" name="title" required maxlength="200" autocomplete="off"></label>
+    <div class="grid2">
+      <label>Due date <input type="date" name="due_date"></label>
+      <label>Due time <input type="time" name="due_time"></label>
+    </div>
+    <label>Notes <textarea name="notes" rows="2"></textarea></label>
+    <label class="check"><input type="checkbox" name="remind" value="1" checked> Remind me on Telegram when it is due</label>
+    <p class="hint">A reminder needs a due date. Without a time it is sent at 08:00.</p>
+    <button class="btn btn-primary">Add task</button>
+  </form>
+</details>
+
+{% if suggestions %}
+<section class="section">
+  <h2>Meal-prep ideas</h2>
+  <p class="muted">Spotted in your next few meals. Add one to get a reminder the evening before.</p>
+  <ul class="list">
+    {% for s in suggestions %}
+    <li class="suggest">
+      <p><strong>{{ s.title }}</strong><br><span class="muted">For {{ s.dish }} on {{ s.meal_date }}. Reminder {{ s.due_date }} at {{ s.due_time }}.</span></p>
+      <div class="actions">
+        <form method="post" action="/prep/accept"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="meal_id" value="{{ s.meal_id }}"><input type="hidden" name="rule_key" value="{{ s.rule_key }}"><button class="btn">Add task</button></form>
+        <form method="post" action="/prep/dismiss"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="meal_id" value="{{ s.meal_id }}"><input type="hidden" name="rule_key" value="{{ s.rule_key }}"><button class="btn btn-quiet">Dismiss</button></form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="section">
+  {% if open_tasks %}
+  <ul class="list tasks">
+    {% for t in open_tasks %}
+    <li class="task{% if is_overdue(t) %} is-overdue{% endif %}">
+      <form method="post" action="/todo/{{ t.id }}/done">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="done" value="1">
+        <button class="tick" aria-label="Mark {{ t.title }} as done"></button>
+      </form>
+      <a class="task-body" href="/todo/{{ t.id }}">
+        <span class="task-title">{{ t.title }}</span>
+        {% if t.due_date %}<span class="task-meta">{% if is_overdue(t) %}Overdue - {% endif %}{{ t.due_date }}{% if t.due_time %} {{ t.due_time }}{% endif %}{% if t.remind %} - reminder on{% endif %}</span>{% endif %}
+        {% if t.meal_name %}<span class="task-meta">For {{ t.meal_name }}</span>{% endif %}
+        {% if t.notes %}<span class="task-meta">{{ t.notes }}</span>{% endif %}
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Nothing to do. Add a task above.</p>
+  {% endif %}
+</section>
+
+{% if done_tasks %}
+<details class="section">
+  <summary>Finished ({{ done_tasks|length }})</summary>
+  <ul class="list tasks panel">
+    {% for t in done_tasks %}
+    <li class="task is-done">
+      <form method="post" action="/todo/{{ t.id }}/done">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="done" value="0">
+        <button class="tick is-on" aria-label="Mark {{ t.title }} as not done"></button>
+      </form>
+      <span class="task-body"><span class="task-title">{{ t.title }}</span></span>
+    </li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="/todo-clear-done" data-confirm="Delete all finished tasks?">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn btn-quiet">Clear finished tasks</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

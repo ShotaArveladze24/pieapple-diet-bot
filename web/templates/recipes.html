@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Recipes - Pieapple{% endblock %}
+{% block content %}
+<header class="pagehead"><h1>Recipes</h1><p class="muted">{{ recipes|length }} in the library</p></header>
+<form method="get" action="/recipes" class="search" role="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search by name" aria-label="Search recipes">
+  <button class="btn">Search</button>
+</form>
+<details class="addbox"{% if not recipes and not q %} open{% endif %}>
+  <summary>Add a recipe</summary>
+  <form method="post" action="/recipes/add" class="panel stack">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <label>Name <input type="text" name="name" required maxlength="200" autocomplete="off"></label>
+    <button class="btn btn-primary">Add recipe</button>
+  </form>
+</details>
+{% if recipes %}
+<ul class="list">
+  {% for r in recipes %}
+  <li>
+    <a class="row" href="/recipes/{{ r.id }}">
+      <span class="row-main">{{ r.name }}</span>
+      <span class="row-meta">
+        {% if r.link_it %}<span class="chip chip-static">IT</span>{% endif %}{% if r.link_es %}<span class="chip chip-static">ES</span>{% endif %}{% if r.link_en %}<span class="chip chip-static">EN</span>{% endif %}
+        {% if r.rating %}<span class="rating">{{ r.rating }}/10</span>{% endif %}
+      </span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">{% if q %}No recipe matches "{{ q }}".{% else %}No recipes yet. Add one above, or send a weekly plan PDF to the bot.{% endif %}</p>
+{% endif %}
+{% endblock %}

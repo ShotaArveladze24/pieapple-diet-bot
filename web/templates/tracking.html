@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Adherence - Pieapple{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/more">More</a></p>
+<header class="pagehead"><h1>Adherence</h1><p class="muted">{{ start }} to {{ end }}</p></header>
+<dl class="stats">
+  <div><dt>Meals planned</dt><dd>{{ stats.total }}</dd></div>
+  <div><dt>As planned</dt><dd>{{ stats.on_plan }}</dd></div>
+  <div><dt>Different</dt><dd>{{ stats.different }}</dd></div>
+  <div><dt>Skipped</dt><dd>{{ stats.skipped }}</dd></div>
+  <div><dt>Not logged</dt><dd>{{ stats.unlogged }}</dd></div>
+  <div><dt>Days off</dt><dd>{{ stats.days_off }}</dd></div>
+</dl>
+<section class="section">
+  <h2>Did you stick to the plan?</h2>
+  {% if pending %}
+  <ul class="list">
+    {% for m in pending %}
+    <li class="logrow">
+      <p><strong>{{ m.dish_name }}</strong><br><span class="muted">{{ m.date }} - {{ labels[m.meal_code] }}</span></p>
+      <form method="post" action="/tracking/log" class="logform">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="meal_id" value="{{ m.id }}">
+        {% if m.recipe_id %}
+        <label class="sr" for="rate{{ m.id }}">Rating from 1 to 10</label>
+        <select id="rate{{ m.id }}" name="rating"><option value="">No rating</option>{% for n in range(1, 11) %}<option value="{{ n }}">{{ n }}/10</option>{% endfor %}</select>
+        {% endif %}
+        <button class="btn btn-primary" name="answer" value="yes">Yes</button>
+        <button class="btn" name="answer" value="no">No</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">Every meal in this period is logged.</p>{% endif %}
+  <p class="hint">A rating is saved on the recipe and only when you answer Yes.</p>
+</section>
+{% endblock %}

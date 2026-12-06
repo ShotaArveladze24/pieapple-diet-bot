@@ -28,3 +28,18 @@ AI_QUEUE_DIR = os.environ.get("AI_QUEUE_DIR", "data/ai_queue")
 MEAL_PHOTOS_DIR = os.environ.get("MEAL_PHOTOS_DIR", "data/meal_photos")
 
 TIMEZONE = os.environ.get("TIMEZONE", "Europe/Rome")
+
+# --- Web app (see web/) ---------------------------------------------------------------
+# Username (without @) of the bot, used by the Telegram Login button on the login page.
+TELEGRAM_BOT_USERNAME = os.environ.get("TELEGRAM_BOT_USERNAME", "PieappleDietBot")
+
+# Secret used to sign the web session cookie. If unset it is derived from the bot token,
+# which is stable across restarts but changes if the token is rotated.
+WEB_SESSION_SECRET = os.environ.get("WEB_SESSION_SECRET")
+
+# The cookie is marked Secure (HTTPS only). Leave on behind Tailscale Funnel; set to 0
+# only for plain-HTTP local testing.
+WEB_COOKIE_SECURE = os.environ.get("WEB_COOKIE_SECURE", "1") != "0"
+
+# How long a login lasts, in days.
+WEB_SESSION_DAYS = int(os.environ.get("WEB_SESSION_DAYS", "30"))

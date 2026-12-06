@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}{{ selected.strftime('%A %d %B') }} - Pieapple{% endblock %}
+{% block content %}
+<header class="dayhead">
+  <div class="daynum" aria-hidden="true">{{ selected.day }}</div>
+  <div>
+    <h1>{{ selected.strftime('%A') }}</h1>
+    <p class="muted">{{ selected.strftime('%d %B %Y') }}{% if iso == today %} - today{% endif %}</p>
+  </div>
+</header>
+
+<div class="seg" role="tablist" aria-label="Plan view">
+  <a href="/plan?day={{ today }}"{% if iso == today %} aria-current="true"{% endif %}>Today</a>
+  <a href="/plan?day={{ tomorrow }}"{% if iso == tomorrow %} aria-current="true"{% endif %}>Tomorrow</a>
+  <a href="/plan?view=week&day={{ iso }}">Week</a>
+</div>
+<div class="pager">
+  <a class="btn btn-quiet" href="/plan?day={{ prev_day }}" aria-label="Previous day">Previous day</a>
+  <a class="btn btn-quiet" href="/plan?day={{ next_day }}" aria-label="Next day">Next day</a>
+</div>
+
+{% if is_off %}
+<div class="banner">
+  <p><strong>Day off.</strong> Meals on this day are left out of reports and groceries.</p>
+  <form method="post" action="/plan/day/{{ iso }}/on">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next_url }}">
+    <button class="btn">Put back on the plan</button>
+  </form>
+</div>
+{% endif %}
+
+<ol class="timeline{% if is_off %} is-off{% endif %}">
+  {% for row in rows %}
+  <li class="slot" data-code="{{ row.code }}">
+    <p class="slot-label">{{ row.label }}</p>
+    {% if row.meal %}
+      {% set meal = row.meal %}{% set d = row.details %}
+      <h2 class="dish">{{ meal.dish_name }}</h2>
+      {% if meal.is_substitution %}<p class="muted">Substituted dish</p>{% endif %}
+      {% if d.links %}<p class="chips">{% for label, url in d.links %}<a class="chip" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }}</a>{% endfor %}</p>
+      {% elif d.link %}<p class="chips"><a class="chip" href="{{ d.link }}" target="_blank" rel="noopener noreferrer">Open link</a></p>{% endif %}
+
+      <details>
+        <summary>Recipe</summary>
+        <div class="panel">
+          {% if d.ingredients %}
+            <h3>Ingredients</h3>
+            <ul class="plain">{% for item in d.ingredients %}<li>{{ item.name }}{% if item.quantity %} <span class="muted">- {{ item.quantity }}</span>{% endif %}</li>{% endfor %}</ul>
+          {% endif %}
+          {% if d.instructions %}<h3>Method</h3><p class="prose">{{ d.instructions }}</p>{% endif %}
+          {% if d.extra %}<ul class="plain facts">{% for line in d.extra %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+          {% if not d.ingredients and not d.instructions and not d.extra and not d.link %}
+            <p class="muted">No ingredients or method saved for this dish yet.</p>
+          {% endif %}
+          {% if d.recipe %}<p><a href="/recipes/{{ d.recipe.id }}">Open in the recipe library</a></p>{% endif %}
+        </div>
+      </details>
+
+      <details>
+        <summary>Change this meal</summary>
+        <div class="panel stack">
+          <form method="post" action="/plan/meal/{{ meal.id }}/replace" class="stack">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next_url }}">
+            <label>Replace with another recipe
+              <select name="recipe_id" required>
+                <option value="" disabled selected>Choose a recipe</option>
+                {% for r in recipes if r.id != meal.recipe_id %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+              </select>
+            </label>
+            <button class="btn">Replace recipe</button>
+          </form>
+          <form method="post" action="/plan/meal/{{ meal.id }}/move" class="stack">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next_url }}">
+            <label>Move to another day
+              <input type="date" name="new_date" value="{{ iso }}" required>
+            </label>
+            <button class="btn">Move meal</button>
+            <p class="hint">If that day already has this meal slot filled, the two swap places.</p>
+          </form>
+          <form method="post" action="/plan/meal/{{ meal.id }}/remove" data-confirm="Remove {{ meal.dish_name }} from the plan?">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next_url }}">
+            <button class="btn btn-danger">Remove from plan</button>
+          </form>
+        </div>
+      </details>
+    {% else %}
+      <p class="empty">Nothing planned.</p>
+      <details>
+        <summary>Add a recipe</summary>
+        <div class="panel">
+          {% if recipes %}
+          <form method="post" action="/plan/assign" class="stack">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next_url }}">
+            <input type="hidden" name="meal_date" value="{{ iso }}"><input type="hidden" name="meal_code" value="{{ row.code }}">
+            <label>Recipe
+              <select name="recipe_id" required>
+                <option value="" disabled selected>Choose a recipe</option>
+                {% for r in recipes %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+              </select>
+            </label>
+            <button class="btn btn-primary">Add to {{ row.label|lower }}</button>
+          </form>
+          {% else %}
+          <p class="muted">The recipe library is empty. <a href="/recipes">Add a recipe</a> first.</p>
+          {% endif %}
+        </div>
+      </details>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>
+
+{% if not is_off %}
+<form method="post" action="/plan/day/{{ iso }}/off" class="inline-form" data-confirm="Mark {{ iso }} as a day off?">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next_url }}">
+  <button class="btn btn-quiet">Mark this day as off the plan</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Settings - Pieapple{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/more">More</a></p>
+<header class="pagehead"><h1>Settings</h1></header>
+<form method="post" action="/settings" class="stack">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <fieldset>
+    <legend>Recipe content language</legend>
+    {% for code, name in languages.items() %}
+    <label class="check"><input type="radio" name="language" value="{{ code }}"{% if current == code %} checked{% endif %}> {{ name }}</label>
+    {% endfor %}
+    <p class="hint">Shared with the bot. It picks which recipe link opens first; this app's own text stays in English.</p>
+  </fieldset>
+  <button class="btn btn-primary">Save settings</button>
+</form>
+{% endblock %}

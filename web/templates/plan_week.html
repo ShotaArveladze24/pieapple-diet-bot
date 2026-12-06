@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Week of {{ monday.strftime('%d %B') }} - Pieapple{% endblock %}
+{% block content %}
+<header class="pagehead">
+  <h1>Week</h1>
+  <p class="muted">{{ monday.strftime('%d %b') }} - {{ sunday.strftime('%d %b %Y') }}</p>
+</header>
+<div class="seg" role="tablist" aria-label="Plan view">
+  <a href="/plan?day={{ today }}">Today</a>
+  <a href="/plan?view=week&day={{ today }}" aria-current="true">Week</a>
+</div>
+<div class="pager">
+  <a class="btn btn-quiet" href="/plan?view=week&day={{ prev_week }}">Previous week</a>
+  <a class="btn btn-quiet" href="/plan?view=week&day={{ next_week }}">Next week</a>
+</div>
+<ol class="week">
+  {% for d in week %}
+  <li class="weekday{% if d.date == today_date %} is-today{% endif %}{% if d.off %} is-off{% endif %}">
+    <a class="weekday-head" href="/plan?day={{ d.date.isoformat() }}">
+      <span class="wd-num">{{ d.date.day }}</span>
+      <span class="wd-name">{{ d.date.strftime('%A') }}</span>
+      {% if d.off %}<span class="tag">Day off</span>{% endif %}
+    </a>
+    {% if d.meals %}
+    <ul class="plain">
+      {% for m in d.meals %}<li><span class="muted">{{ labels[m.meal_code] }}</span> {{ m.dish_name }}</li>{% endfor %}
+    </ul>
+    {% else %}<p class="empty">Nothing planned.</p>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endblock %}

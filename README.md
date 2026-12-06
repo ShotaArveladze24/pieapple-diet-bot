@@ -153,6 +153,53 @@ Claude Code CLI under a Claude Pro subscription, not a metered API key).
    journalctl -u pieapple-ai-consumer -f              # follow consumer runs
    ```
 
+## 8. Web app (optional)
+
+A mobile-first web app that shares the bot's database, so everything done in Telegram shows
+up on the web and the other way round: plan (today, tomorrow, week), recipe library, plan
+changes (replace, move, remove, day off, clear past/future), adherence tracking, language
+setting, the To Do list and the weekly grocery list. It does not run Claude: PDF upload
+and recipe scanning stay in Telegram.
+
+**To Do list and groceries** (also in the bot as `/todo`, `/todo_add`, `/prep`, `/grocery`,
+`/grocery_tick`):
+- Tasks have a due date, due time, notes and an optional Telegram reminder (the bot checks
+  every minute and messages you once when a task is due; a date without a time is due at 08:00).
+- Meal-prep ideas (defrost, soak, marinate, dough, rest overnight) are suggested by keyword
+  from the next three days of meals. Nothing is created until you accept one; a dismissed
+  idea does not come back.
+- The grocery list covers every planned meal of the week except days off. Identical
+  ingredients are merged by name and each quantity is listed (`400 g + 200 g`). Meals whose
+  recipe has no ingredient list yet are named at the bottom: run `/scan_ingredienti_IT`.
+
+**Install and run on the Pi** (next to the bot, same `.env` and `data/pieapple.db`):
+
+```
+.venv/bin/pip install -r requirements-web.txt
+.venv/bin/uvicorn web.app:create_app --factory --host 127.0.0.1 --port 8000   # quick test
+```
+
+Run it as a service: `sudo cp deploy/pieappledietbot-web.service /etc/systemd/system/`, adjust
+`User=`/paths if needed, then `sudo systemctl enable --now pieappledietbot-web`.
+
+**Sign-in uses Telegram Login**, which only works on a public HTTPS address. With
+[Tailscale Funnel](https://tailscale.com/kb/1223/funnel):
+
+1. Enable HTTPS certificates and Funnel for your tailnet in the Tailscale admin console.
+2. On the Pi: `sudo tailscale funnel --bg 8000`. It prints your address,
+   e.g. `https://<pi-name>.<tailnet>.ts.net`.
+3. In [@BotFather](https://t.me/BotFather): `/setdomain`, choose the bot, enter that hostname
+   (without `https://`).
+4. Set `WEB_SESSION_SECRET` in `.env` (see `.env.example`) and restart the web service.
+5. Open the address on your phone and sign in. Only the Telegram ids listed in
+   `OWNER_TELEGRAM_ID` / `EXTRA_TELEGRAM_IDS` are let in; everyone else gets "not authorized".
+
+Funnel makes the app reachable from the whole internet, so the login is the only gate:
+keep the bot token and `WEB_SESSION_SECRET` private. The app runs on `127.0.0.1` and is
+never exposed without Funnel (or another proxy you set up).
+
+**Tests:** `pip install -r requirements-dev.txt && python -m pytest`.
+
 ## Notes
 
 - `.env`, `client_secret.json`, `token.json` and the SQLite database are all gitignored

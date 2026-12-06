@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Edit task - Pieapple{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/todo">All tasks</a></p>
+<header class="pagehead"><h1>Edit task</h1></header>
+<form method="post" action="/todo/{{ todo.id }}" class="stack">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <label>Task <input type="text" name="title" value="{{ todo.title }}" required maxlength="200"></label>
+  <div class="grid2">
+    <label>Due date <input type="date" name="due_date" value="{{ todo.due_date or '' }}"></label>
+    <label>Due time <input type="time" name="due_time" value="{{ todo.due_time or '' }}"></label>
+  </div>
+  <label>Notes <textarea name="notes" rows="3">{{ todo.notes or '' }}</textarea></label>
+  <label class="check"><input type="checkbox" name="remind" value="1"{% if todo.remind %} checked{% endif %}> Remind me on Telegram when it is due</label>
+  <button class="btn btn-primary">Save task</button>
+</form>
+<form method="post" action="/todo/{{ todo.id }}/delete" data-confirm="Delete this task?" class="inline-form">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn btn-danger">Delete task</button>
+</form>
+{% endblock %}
