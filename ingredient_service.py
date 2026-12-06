@@ -24,6 +24,18 @@ def has_ingredients_it(conn: sqlite3.Connection, recipe_id: int) -> bool:
     return row is not None
 
 
+def list_recipe_ingredients_it(conn: sqlite3.Connection, recipe_id: int) -> list[sqlite3.Row]:
+    """Saved Italian ingredients for one recipe, as rows with `name` and `quantity`."""
+    return conn.execute(
+        """SELECT i.name AS name, ri.quantity AS quantity
+           FROM recipe_ingredients_it ri
+           JOIN ingredients_it i ON i.id = ri.ingredient_id
+           WHERE ri.recipe_id = ?
+           ORDER BY ri.id""",
+        (recipe_id,),
+    ).fetchall()
+
+
 def set_recipe_ingredients_it(conn: sqlite3.Connection, recipe_id: int, ingredients: list[dict]) -> int:
     """Replaces this recipe's saved Italian ingredients with `ingredients` (each a
     {"name", "quantity"} dict). Delete-then-reinsert rather than a pure upsert, so a

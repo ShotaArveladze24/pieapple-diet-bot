@@ -6,9 +6,10 @@ fallback source for ingredients/instructions/link and any other cooking info."""
 
 import json
 
-from telegram import Update
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
+import ingredient_service
 import meal_service
 import recipe_service
 import settings_service
@@ -60,19 +61,39 @@ async def handle_recipe(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         return
 
     recipe = recipe_service.get_recipe(conn, meal["recipe_id"]) if meal["recipe_id"] else None
+    if recipe is None:
+        # Older meals (or ones created before the recipe_id column existed) have no
+        # library link: match by dish name and persist the link so it sticks.
+        recipe = recipe_service.find_recipe_by_any_name(conn, meal["dish_name"])
+        if recipe is not None:
+            meal_service.set_recipe_id(conn, meal_id, recipe["id"])
 
     ingredients = json.loads(meal["ingredients"]) if meal["ingredients"] else None
     instructions = meal["instructions"]
+    ingredients_it = []
     if recipe is not None:
         if not ingredients and recipe["ingredients"]:
             ingredients = json.loads(recipe["ingredients"])
         if not instructions and recipe["instructions"]:
             instructions = recipe["instructions"]
+        ingredients_it = ingredient_service.list_recipe_ingredients_it(conn, recipe["id"])
+    if not ingredients and ingredients_it:
+        ingredients = [
+            f"{row['name']} - {row['quantity']}" if row["quantity"] else row["name"]
+            for row in ingredients_it
+        ]
 
     language = settings_service.get_content_language(conn) or DEFAULT_LANGUAGE
     link = recipe_service.pick_display_link(recipe, language) if recipe is not None else None
     if not link:
         link = meal["recipe_link"]
+
+    link_buttons = []
+    if recipe is not None:
+        for column, label in (("link_it", "Open (IT)"), ("link_es", "Open (ES)"), ("link_en", "Open (EN)")):
+            url = recipe[column]
+            if url and url.startswith(("http://", "https://")):
+                link_buttons.append(InlineKeyboardButton(label, url=url))
 
     extra_details = _format_extra_details(recipe) if recipe is not None else ""
 
@@ -93,5 +114,6 @@ async def handle_recipe(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     if extra_details:
         parts.append(extra_details)
 
+    keyboard = InlineKeyboardMarkup([link_buttons]) if link_buttons else None
     await query.answer()
-    await query.message.reply_text("\n\n".join(parts))
+    await query.message.reply_text("\n\n".join(parts), reply_markup=keyboard)

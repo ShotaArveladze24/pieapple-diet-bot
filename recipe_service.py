@@ -20,6 +20,19 @@ def find_recipe_by_name(conn: sqlite3.Connection, name: str) -> sqlite3.Row | No
     return conn.execute("SELECT * FROM recipes WHERE name = ? COLLATE NOCASE", (name,)).fetchone()
 
 
+def find_recipe_by_any_name(conn: sqlite3.Connection, name: str) -> sqlite3.Row | None:
+    """Matches the canonical name or any per-language display name (IT/ES/EN),
+    case-insensitively. Used to relink meals that have no recipe_id yet."""
+    cleaned = (name or "").strip()
+    if not cleaned:
+        return None
+    return conn.execute(
+        "SELECT * FROM recipes WHERE name = ?1 COLLATE NOCASE OR name_it = ?1 COLLATE NOCASE "
+        "OR name_es = ?1 COLLATE NOCASE OR name_en = ?1 COLLATE NOCASE ORDER BY id LIMIT 1",
+        (cleaned,),
+    ).fetchone()
+
+
 def create_recipe(conn: sqlite3.Connection, name: str) -> int:
     cursor = conn.execute("INSERT INTO recipes (name) VALUES (?)", (name,))
     conn.commit()
