@@ -31,11 +31,13 @@ from handlers import (
     reschedule,
     substitution,
     text_router,
+    todo,
     tracking,
     upload,
 )
 
 AI_QUEUE_POLL_INTERVAL_SECONDS = 60
+TODO_REMINDER_INTERVAL_SECONDS = 60
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +69,9 @@ def build_application() -> Application:
     application.job_queue.run_repeating(
         poll_ai_queue, interval=AI_QUEUE_POLL_INTERVAL_SECONDS, first=15, name="ai_queue_poll"
     )
+    application.job_queue.run_repeating(
+        todo.send_todo_reminders, interval=TODO_REMINDER_INTERVAL_SECONDS, first=20, name="todo_reminders"
+    )
 
     application.add_handler(CommandHandler("start", onboarding.start))
     application.add_handler(CommandHandler("help", onboarding.help_command, filters=owner_filter))
@@ -75,6 +80,11 @@ def build_application() -> Application:
     application.add_handler(CommandHandler("week", plan_query.week, filters=owner_filter))
     application.add_handler(CommandHandler("agenda", plan_query.agenda, filters=owner_filter))
     application.add_handler(CommandHandler("report", tracking.report, filters=owner_filter))
+    application.add_handler(CommandHandler("todo", todo.todo_list, filters=owner_filter))
+    application.add_handler(CommandHandler("todo_add", todo.todo_add, filters=owner_filter))
+    application.add_handler(CommandHandler("prep", todo.prep, filters=owner_filter))
+    application.add_handler(CommandHandler("grocery", todo.grocery, filters=owner_filter))
+    application.add_handler(CommandHandler("grocery_tick", todo.grocery_tick, filters=owner_filter))
     application.add_handler(CommandHandler("recipes", recipe_library.list_recipes, filters=owner_filter))
     application.add_handler(
         CommandHandler("recipe_details", recipe_library.recipe_details, filters=owner_filter)
@@ -122,6 +132,9 @@ def build_application() -> Application:
     application.add_handler(MessageHandler(filters.LOCATION & owner_filter, meal_photo.handle_location))
 
     application.add_handler(CallbackQueryHandler(recipe_detail.handle_recipe, pattern=r"^recipe_\d+$"))
+    application.add_handler(CallbackQueryHandler(todo.handle_todo_done, pattern=r"^tododone_\d+$"))
+    application.add_handler(CallbackQueryHandler(todo.handle_prep_accept, pattern=r"^prepacc_\d+_[a-z_]+$"))
+    application.add_handler(CallbackQueryHandler(todo.handle_prep_dismiss, pattern=r"^prepno_\d+_[a-z_]+$"))
     application.add_handler(
         CallbackQueryHandler(plan_query.handle_agenda_slot, pattern=r"^agendaslot_\d+$")
     )

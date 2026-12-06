@@ -126,3 +126,37 @@ CREATE TABLE IF NOT EXISTS link_domain_stats (
     computed_at TEXT NOT NULL,
     PRIMARY KEY (language, domain)
 );
+
+-- To Do list (shared by the Telegram bot and the web app). meal_id is deliberately a
+-- plain integer, not a foreign key: deleting a meal must never be blocked by, or cascade
+-- into, a task that was merely linked to it.
+CREATE TABLE IF NOT EXISTS todos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    notes TEXT,
+    kind TEXT NOT NULL DEFAULT 'free' CHECK (kind IN ('free', 'meal_prep')),
+    meal_id INTEGER,
+    due_date TEXT,
+    due_time TEXT,
+    remind INTEGER NOT NULL DEFAULT 0,
+    reminded_at TEXT,
+    done INTEGER NOT NULL DEFAULT 0,
+    done_at TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_todos_open ON todos(done, due_date);
+
+-- Meal-prep suggestions the user dismissed, so they are not proposed again.
+CREATE TABLE IF NOT EXISTS prep_dismissals (
+    meal_id INTEGER NOT NULL,
+    rule_key TEXT NOT NULL,
+    PRIMARY KEY (meal_id, rule_key)
+);
+
+-- Ticked grocery items, per plan week (week_start = that week's Monday).
+CREATE TABLE IF NOT EXISTS grocery_checks (
+    week_start TEXT NOT NULL,
+    item_key TEXT NOT NULL,
+    PRIMARY KEY (week_start, item_key)
+);

@@ -12,6 +12,10 @@ def get_connection() -> sqlite3.Connection:
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    # The bot and the web app are separate processes sharing this file: WAL lets readers
+    # and a writer coexist, and the timeout makes a brief lock a wait instead of an error.
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA busy_timeout = 5000")
     return conn
 
 
