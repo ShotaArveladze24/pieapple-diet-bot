@@ -5,6 +5,7 @@ Run (on the Pi, next to the bot):
 then expose it with `tailscale funnel 8000` (see README, "Web app")."""
 
 import hashlib
+import sys
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -28,7 +29,20 @@ def _session_secret() -> str:
     return hashlib.sha256(f"pieapple-web-session:{config.TELEGRAM_BOT_TOKEN}".encode()).hexdigest()
 
 
+def _old_service_on_port_8000() -> bool:
+    """The old system service (deploy/pieappledietbot-web.service, now replaced by the user
+    service on port 8001) starts this app on port 8000, which belongs to Mini Pineapple."""
+    argv = sys.argv
+    return "--port" in argv and argv.index("--port") + 1 < len(argv) and argv[argv.index("--port") + 1] == "8000"
+
+
 def create_app(conn_factory=None, session_secret: str | None = None) -> FastAPI:
+    if conn_factory is None and _old_service_on_port_8000():
+        # Exit cleanly (code 0) so its Restart=on-failure does not retry, and port 8000 stays
+        # free for Mini Pineapple. Turn the old service off: sudo systemctl disable --now pieappledietbot-web
+        print("pieappledietbot-web: port 8000 belongs to Mini Pineapple; this app now runs on 8001 "
+              "(deploy/install-web.sh). Exiting.", file=sys.stderr)
+        raise SystemExit(0)
     app = FastAPI(title="PieappleDietBot", docs_url=None, redoc_url=None, openapi_url=None)
 
     def default_factory():
