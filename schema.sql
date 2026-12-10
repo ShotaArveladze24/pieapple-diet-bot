@@ -160,3 +160,59 @@ CREATE TABLE IF NOT EXISTS grocery_checks (
     item_key TEXT NOT NULL,
     PRIMARY KEY (week_start, item_key)
 );
+
+-- Diet regime and tracking (web app). Personal data, so every row belongs to one
+-- Telegram user (the hub or the Telegram login tells the web app who is using it).
+CREATE TABLE IF NOT EXISTS diet_goals (
+    user_id INTEGER PRIMARY KEY,
+    name TEXT,
+    start_date TEXT,
+    sex TEXT CHECK (sex IN ('f', 'm') OR sex IS NULL),
+    birth_year INTEGER,
+    height_cm REAL,
+    activity TEXT,
+    pace TEXT,
+    target_weight_kg REAL,
+    daily_kcal INTEGER,
+    protein_g INTEGER,
+    carbs_g INTEGER,
+    fat_g INTEGER,
+    water_ml INTEGER,
+    rules TEXT,
+    avoid TEXT,
+    updated_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS body_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    weight_kg REAL,
+    waist_cm REAL,
+    body_fat_pct REAL,
+    note TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_body_log_user_date ON body_log(user_id, date);
+
+-- Food eaten outside the plan (snacks, a different dish, a dinner out).
+CREATE TABLE IF NOT EXISTS food_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    meal_code TEXT,
+    description TEXT NOT NULL,
+    kcal INTEGER,
+    protein_g REAL,
+    carbs_g REAL,
+    fat_g REAL,
+    created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_food_log_user_date ON food_log(user_id, date);
+
+CREATE TABLE IF NOT EXISTS water_log (
+    user_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    ml INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, date)
+);

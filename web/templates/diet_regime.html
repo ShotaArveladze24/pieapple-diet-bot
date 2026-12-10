@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Diet regime - Pieapple{% endblock %}
+{% block content %}
+{% include "_diet_nav.html" %}
+<header class="pagehead"><h1>Diet regime</h1><p class="muted">Your goals and daily targets. Only you see them.</p></header>
+
+{% if suggestion %}
+<div class="banner">
+  <p><strong>Suggested: {{ suggestion.kcal }} kcal a day</strong> · protein {{ suggestion.protein_g }} g · carbs {{ suggestion.carbs_g }} g · fat {{ suggestion.fat_g }} g · water {{ (suggestion.water_ml / 1000)|round(1) }} l</p>
+  <p class="hint">Resting energy {{ suggestion.bmr }} kcal, about {{ suggestion.maintenance }} kcal to keep your weight at your activity level ({{ weight }} kg, {{ suggestion.age }} years). A rough estimate, not medical advice: follow your dietitian's numbers if you have them.</p>
+</div>
+{% elif not weight %}
+<p class="hint">Log your weight in <a href="/diet/body">Body</a> and fill in sex, year of birth and height to get suggested targets.</p>
+{% endif %}
+
+<form method="post" action="/diet/regime" class="stack">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <fieldset>
+    <legend>The regime</legend>
+    <label>Name <input type="text" name="name" maxlength="80" value="{{ g.name or '' }}" placeholder="e.g. Mediterranean, low carb, dietitian plan"></label>
+    <div class="grid2">
+      <label>Start date <input type="date" name="start_date" value="{{ g.start_date or '' }}"></label>
+      <label>Target weight (kg) <input type="number" step="0.1" min="30" max="250" name="target_weight_kg" value="{{ g.target_weight_kg if g.target_weight_kg is not none else '' }}"></label>
+    </div>
+    <label>Pace
+      <select name="pace"><option value="">—</option>{% for code, (kg, label) in pace.items() %}<option value="{{ code }}"{% if g.pace == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Daily targets</legend>
+    <div class="grid2">
+      <label>Energy (kcal) <input type="number" min="800" max="6000" name="daily_kcal" value="{{ g.daily_kcal or '' }}"></label>
+      <label>Water (ml) <input type="number" min="500" max="6000" step="100" name="water_ml" value="{{ g.water_ml or '' }}" placeholder="2000"></label>
+      <label>Protein (g) <input type="number" min="0" max="400" name="protein_g" value="{{ g.protein_g if g.protein_g is not none else '' }}"></label>
+      <label>Carbohydrates (g) <input type="number" min="0" max="800" name="carbs_g" value="{{ g.carbs_g if g.carbs_g is not none else '' }}"></label>
+      <label>Fat (g) <input type="number" min="0" max="300" name="fat_g" value="{{ g.fat_g if g.fat_g is not none else '' }}"></label>
+    </div>
+    <label class="check" style="margin-top:.8rem"><input type="checkbox" name="use_suggestion" value="1"> Calculate the targets for me from the data below</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>About you <span class="muted small">(for the suggestion)</span></legend>
+    <div class="grid2">
+      <label>Sex <select name="sex"><option value="">—</option><option value="f"{% if g.sex == 'f' %} selected{% endif %}>Female</option><option value="m"{% if g.sex == 'm' %} selected{% endif %}>Male</option></select></label>
+      <label>Year of birth <input type="number" min="1920" max="{{ this_year - 10 }}" name="birth_year" value="{{ g.birth_year or '' }}"></label>
+      <label>Height (cm) <input type="number" step="0.5" min="100" max="230" name="height_cm" value="{{ g.height_cm if g.height_cm is not none else '' }}"></label>
+    </div>
+    <label>Activity
+      <select name="activity"><option value="">—</option>{% for code, (f, label) in activity.items() %}<option value="{{ code }}"{% if g.activity == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Rules</legend>
+    <label>Rules to remember <textarea name="rules" rows="4" maxlength="4000" placeholder="e.g. Fruit only between meals. Pasta max 3 times a week. Dinner before 20:30.">{{ g.rules or '' }}</textarea></label>
+    <label>Foods to avoid <input type="text" name="avoid" maxlength="1000" value="{{ g.avoid or '' }}" placeholder="Comma separated, e.g. sugar, fried food, alcohol"></label>
+    <p class="hint">Shown every day in Diet, so you see them when you log meals.</p>
+  </fieldset>
+  <button class="btn btn-primary">Save the regime</button>
+</form>
+{% endblock %}

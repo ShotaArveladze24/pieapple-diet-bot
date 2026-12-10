@@ -53,7 +53,18 @@ def create_app(conn_factory=None, session_secret: str | None = None) -> FastAPI:
 
     @app.exception_handler(NotAuthenticated)
     async def _to_login(request: Request, exc: NotAuthenticated):
-        return RedirectResponse("/login", status_code=303)
+        return RedirectResponse("/hub/login" if config.HUB_SECRET else "/login", status_code=303)
+
+    if config.HUB_SECRET:
+        @app.middleware("http")
+        async def _hub_only(request: Request, call_next):
+            """Behind Pineapple Hub every page must come through the hub (it does the login)."""
+            if not request.url.path.startswith("/static/") and not deps.from_hub(request):
+                return HTMLResponse(
+                    "<!doctype html><meta charset=utf-8><title>Pieapple</title><p style='font:1.1rem system-ui;"
+                    "margin:2rem'>Open Pieapple from the apps page, after logging in there.</p>",
+                    status_code=403, headers={"X-Hub-Required": "1"})
+            return await call_next(request)
 
     @app.exception_handler(HTTPException)
     async def _http_error(request: Request, exc: HTTPException):
@@ -69,6 +80,8 @@ def create_app(conn_factory=None, session_secret: str | None = None) -> FastAPI:
 
     @app.get("/login", response_class=HTMLResponse)
     def login_page(request: Request):
+        if config.HUB_SECRET:
+            return redirect("/hub/login")
         if request.session.get("user_id") is not None:
             return redirect("/plan")
         return render(request, "login.html", bot_username=config.TELEGRAM_BOT_USERNAME)
@@ -92,11 +105,11 @@ def create_app(conn_factory=None, session_secret: str | None = None) -> FastAPI:
     @app.post("/logout", dependencies=deps.post_deps)
     def logout(request: Request):
         request.session.clear()
-        return redirect("/login")
+        return redirect("/hub/logout" if config.HUB_SECRET else "/login")
 
-    from web import grocery, more, plan, recipes, todo  # noqa: E402  (routers need deps above)
+    from web import diet, grocery, more, plan, recipes, todo, tools  # noqa: E402  (routers need deps above)
 
-    for module in (plan, recipes, todo, grocery, more):
+    for module in (plan, diet, recipes, tools, todo, grocery, more):
         app.include_router(module.router)
 
     return app

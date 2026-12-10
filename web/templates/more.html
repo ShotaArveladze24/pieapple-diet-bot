@@ -3,10 +3,16 @@
 {% block content %}
 <header class="pagehead"><h1>More</h1></header>
 <ul class="list">
+  <li><a class="row" href="/diet/regime"><span class="row-main">Diet regime</span><span class="row-meta muted">Goals, daily targets, rules</span></a></li>
+  <li><a class="row" href="/diet/body"><span class="row-main">Weight and measurements</span><span class="row-meta muted">Log and chart</span></a></li>
+  <li><a class="row" href="/diet/progress"><span class="row-main">Progress</span><span class="row-meta muted">Week by week</span></a></li>
+  <li><a class="row" href="/photos"><span class="row-main">Meal photos</span><span class="row-meta muted">Upload and browse</span></a></li>
   <li><a class="row" href="/tracking"><span class="row-main">Adherence</span><span class="row-meta muted">How closely you followed the plan</span></a></li>
-  <li><a class="row" href="/manage"><span class="row-main">Plan housekeeping</span><span class="row-meta muted">Days off, clear old or future meals</span></a></li>
-  <li><a class="row" href="/settings"><span class="row-main">Settings</span><span class="row-meta muted">Recipe content language</span></a></li>
+  <li><a class="row" href="/manage"><span class="row-main">Plan tools</span><span class="row-meta muted">Import a PDF plan, Scan, days off, clear meals</span></a></li>
+  <li><a class="row" href="/settings"><span class="row-main">Settings</span><span class="row-meta muted">Recipe language, link sources</span></a></li>
+  <li><a class="row" href="/ingredients"><span class="row-main">Italian ingredients</span><span class="row-meta muted">Every ingredient and its recipes</span></a></li>
 </ul>
+{% if hub_mode %}<p class="inline-form"><a class="btn" href="/hub">🔀 Switch app</a></p>{% endif %}
 <form method="post" action="/logout" class="inline-form">
   <input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn btn-quiet">Sign out</button>
 </form>

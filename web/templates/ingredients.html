@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Italian ingredients - Pieapple{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/more">More</a></p>
+<header class="pagehead"><h1>Italian ingredients</h1><p class="muted">Every ingredient saved from the Italian recipe links, with the recipes that use it.</p></header>
+{% if usage %}
+<ul class="list">
+  {% for item in usage %}
+  <li class="row"><span class="row-main">{{ item.name }}</span>
+    <span class="row-meta muted">{{ item.count }} recipe{{ 's' if item.count != 1 }}:&nbsp;{% for rid in item.top_recipe_ids %}<a href="/recipes/{{ rid }}">#{{ rid }}</a>{{ ', ' if not loop.last }}{% endfor %}</span></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">No Italian ingredients saved yet. Run "Italian ingredients only" in <a href="/manage">Plan tools</a>.</p>
+{% endif %}
+{% endblock %}

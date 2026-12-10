@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Progress - Pieapple{% endblock %}
+{% block content %}
+{% include "_diet_nav.html" %}
+<header class="pagehead"><h1>Progress</h1><p class="muted">The last 8 weeks, newest first.</p></header>
+
+{% if progress %}
+<p>From <strong>{{ progress.start }} kg</strong> to <strong>{{ progress.current }} kg</strong> ({{ '%+.1f'|format(progress.change) }} kg){% if progress.target %}, target {{ progress.target }} kg{% endif %}.</p>
+{% endif %}
+
+<div class="tablewrap">
+<table class="table">
+  <thead><tr><th>Week</th><th>On plan</th><th>Avg kcal</th><th>Weight</th></tr></thead>
+  <tbody>
+  {% for w in weeks %}
+  <tr>
+    <td>{{ w.start.strftime('%d %b') }}–{{ w.end.strftime('%d %b') }}</td>
+    <td>{% if w.adherence is not none %}<strong>{{ w.adherence }}%</strong> <span class="muted small">({{ w.on_plan }}/{{ w.logged }})</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td>{% if w.avg_kcal %}{{ w.avg_kcal }}{% if w.kcal_target %} <span class="muted small">/ {{ w.kcal_target }}</span>{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td>{% if w.weight is not none %}{{ w.weight }}{% if w.weight_change is not none %} <span class="muted small">({{ '%+.1f'|format(w.weight_change) }})</span>{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="hint">On plan: meals logged as eaten as planned, out of the meals logged. Avg kcal: days where you logged a meal or added food. Weight: the last measurement of the week.</p>
+{% endblock %}

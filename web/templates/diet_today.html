@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Diet {{ selected.strftime('%d %B') }} - Pieapple{% endblock %}
+{% block content %}
+{% include "_diet_nav.html" %}
+<header class="dayhead">
+  <div class="daynum" aria-hidden="true">{{ selected.day }}</div>
+  <div>
+    <h1>{{ selected.strftime('%A') }}</h1>
+    <p class="muted">{{ selected.strftime('%d %B %Y') }}{% if iso == today %} - today{% endif %}{% if s.day_off %} - day off{% endif %}</p>
+  </div>
+</header>
+<div class="pager">
+  <a class="btn btn-quiet" href="/diet?day={{ prev_day }}">Previous day</a>
+  {% if iso != today %}<a class="btn btn-quiet" href="/diet">Today</a>{% endif %}
+  <a class="btn btn-quiet" href="/diet?day={{ next_day }}">Next day</a>
+</div>
+
+{% if not s.goals.is_set %}
+<div class="banner"><p><strong>No diet regime yet.</strong> <a href="/diet/regime">Set your goals</a> to see how each day compares with your daily targets.</p></div>
+{% endif %}
+
+<section class="section" aria-labelledby="totals-h">
+  <h2 id="totals-h">Totals</h2>
+  <ul class="bars">
+    {% for b in s.bars %}
+    <li class="bar{% if b.over %} is-over{% endif %}">
+      <span class="bar-label">{{ b.label }}</span>
+      <span class="bar-value"><strong>{{ b.value }}</strong>{% if b.target %} / {{ b.target }}{% endif %} {{ b.unit }}</span>
+      {% if b.percent is not none %}<span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: {{ b.percent }}%"></span></span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if s.unknown %}<p class="hint">{{ s.unknown }} planned meal{{ 's' if s.unknown != 1 }} without nutrition data {{ 'is' if s.unknown == 1 else 'are' }} not counted. Add the values under the meal.</p>{% endif %}
+</section>
+
+<section class="section" aria-labelledby="meals-h">
+  <h2 id="meals-h">Planned meals</h2>
+  {% if s.meals %}
+  <ul class="list">
+    {% for item in s.meals %}{% set m = item.meal %}{% set n = item.nutrition %}
+    <li class="dietmeal">
+      <p class="slot-label">{{ labels.get(m.meal_code, m.meal_code) }}</p>
+      <p class="dish-sm"><strong>{{ m.dish_name }}</strong>
+        {% if item.status %}<span class="chip chip-static status-{{ item.status }}">{{ status_labels[item.status] }}</span>{% endif %}</p>
+      <p class="muted small">{% if n %}{{ n.kcal }} kcal{% if n.protein_g is not none %} · P {{ n.protein_g }} g · C {{ n.carbs_g }} g · F {{ n.fat_g }} g{% endif %}{% else %}Nutrition unknown{% endif %}
+        {% if not item.counted %} · not counted{% endif %}</p>
+      <form method="post" action="/diet/meal/{{ m.id }}/log" class="actions">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <button class="btn{% if item.status == 'eaten_as_planned' %} btn-primary{% endif %}" name="status" value="eaten_as_planned">Ate it</button>
+        <button class="btn{% if item.status == 'eaten_different' %} btn-primary{% endif %}" name="status" value="eaten_different">Something else</button>
+        <button class="btn{% if item.status == 'skipped' %} btn-primary{% endif %}" name="status" value="skipped">Skipped</button>
+      </form>
+      <details>
+        <summary>{{ 'Change nutrition' if n else 'Add nutrition' }}</summary>
+        <form method="post" action="/diet/meal/{{ m.id }}/nutrition" class="stack panel">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <div class="grid4">
+            <label>kcal <input type="number" name="kcal" min="0" max="5000" value="{{ n.kcal if n else '' }}" required></label>
+            <label>Protein g <input type="number" step="0.1" name="protein" min="0" value="{{ n.protein_g if n and n.protein_g is not none else '' }}"></label>
+            <label>Carbs g <input type="number" step="0.1" name="carbs" min="0" value="{{ n.carbs_g if n and n.carbs_g is not none else '' }}"></label>
+            <label>Fat g <input type="number" step="0.1" name="fat" min="0" value="{{ n.fat_g if n and n.fat_g is not none else '' }}"></label>
+          </div>
+          <button class="btn">Save for this meal</button>
+        </form>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">Nothing planned for this day. <a href="/plan?day={{ iso }}">Open the plan</a>.</p>{% endif %}
+</section>
+
+<section class="section" aria-labelledby="food-h">
+  <h2 id="food-h">Also eaten</h2>
+  {% if s.food %}
+  <ul class="list">
+    {% for f in s.food %}
+    <li class="logrow">
+      <p><strong>{{ f.description }}</strong><br><span class="muted small">{% if f.meal_code %}{{ labels.get(f.meal_code, 'Snack') }} · {% endif %}{{ f.kcal if f.kcal is not none else '?' }} kcal{% if f.protein_g is not none %} · P {{ f.protein_g }} g{% endif %}{% if f.carbs_g is not none %} · C {{ f.carbs_g }} g{% endif %}{% if f.fat_g is not none %} · F {{ f.fat_g }} g{% endif %}</span></p>
+      <form method="post" action="/diet/food/{{ f.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="next" value="/diet?day={{ iso }}"><button class="btn btn-quiet" aria-label="Remove {{ f.description }}">Remove</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <details class="addbox"{% if not s.food %} open{% endif %}>
+    <summary>Add food outside the plan</summary>
+    <form method="post" action="/diet/food" class="stack panel">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="day" value="{{ iso }}">
+      <label>What <input type="text" name="description" maxlength="200" placeholder="e.g. Apple, pizza margherita" required></label>
+      <label>When
+        <select name="meal_code"><option value="SNK">Snack</option>{% for code, label in labels.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>
+      </label>
+      <div class="grid4">
+        <label>kcal <input type="number" name="kcal" min="0" max="5000"></label>
+        <label>Protein g <input type="number" step="0.1" name="protein" min="0"></label>
+        <label>Carbs g <input type="number" step="0.1" name="carbs" min="0"></label>
+        <label>Fat g <input type="number" step="0.1" name="fat" min="0"></label>
+      </div>
+      <button class="btn btn-primary">Add</button>
+    </form>
+  </details>
+</section>
+
+<section class="section" id="water" aria-labelledby="water-h">
+  <h2 id="water-h">Water</h2>
+  <p><strong class="big">{{ (s.water / 1000)|round(2) }} l</strong> <span class="muted">of {{ (s.water_target / 1000)|round(1) }} l</span></p>
+  <span class="bar-track" aria-hidden="true"><span class="bar-fill water-fill" style="width: {{ s.water_percent }}%"></span></span>
+  <form method="post" action="/diet/water" class="actions" style="margin-top:.6rem">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="day" value="{{ iso }}">
+    <button class="btn" name="ml" value="250">+ glass (250 ml)</button>
+    <button class="btn" name="ml" value="500">+ bottle (500 ml)</button>
+    <button class="btn btn-quiet" name="ml" value="-250" aria-label="Remove 250 ml">− 250 ml</button>
+  </form>
+</section>
+
+<section class="section" aria-labelledby="weight-h">
+  <h2 id="weight-h">Weight</h2>
+  {% if progress %}
+  <p>Now <strong>{{ progress.current }} kg</strong>{% if progress.change %} ({{ '%+.1f'|format(progress.change) }} kg since the start){% endif %}{% if progress.to_go is not none %}, {{ progress.to_go|abs }} kg {{ 'to go' if progress.to_go > 0 else 'below target' if progress.to_go < 0 else '' }}{% endif %}. <a href="/diet/body">Chart</a></p>
+  {% endif %}
+  <form method="post" action="/diet/body" class="search">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="day" value="{{ iso }}"><input type="hidden" name="next" value="/diet?day={{ iso }}">
+    <label class="sr" for="w">Weight in kg</label>
+    <input id="w" type="number" step="0.1" min="20" max="300" name="weight_kg" placeholder="Weight (kg) on this day" required>
+    <button class="btn">Save</button>
+  </form>
+</section>
+
+{% if s.goals.rules or avoid %}
+<section class="section" aria-labelledby="rules-h">
+  <h2 id="rules-h">Your rules</h2>
+  {% if s.goals.rules %}<p class="prose">{{ s.goals.rules }}</p>{% endif %}
+  {% if avoid %}<p class="chips">{% for a in avoid %}<span class="chip chip-static chip-avoid">🚫 {{ a }}</span>{% endfor %}</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

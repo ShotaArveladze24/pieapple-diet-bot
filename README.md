@@ -153,13 +153,45 @@ Claude Code CLI under a Claude Pro subscription, not a metered API key).
    journalctl -u pieapple-ai-consumer -f              # follow consumer runs
    ```
 
-## 8. Web app (optional)
+## 8. Web app
 
 A mobile-first web app that shares the bot's database, so everything done in Telegram shows
-up on the web and the other way round: plan (today, tomorrow, week), recipe library, plan
-changes (replace, move, remove, day off, clear past/future), adherence tracking, language
-setting, the To Do list and the weekly grocery list. It does not run Claude: PDF upload
-and recipe scanning stay in Telegram.
+up on the web and the other way round. On the Pi it runs behind **Pineapple Hub** (in the
+[mini-pineapple](https://github.com/ShotaArveladze24/mini-pineapple) repo, `docs/PLATFORM.md`),
+which gives all the apps one address and one login by Telegram ID, and a 🔀 Apps button to
+switch app.
+
+**Everything the bot does**, from the web:
+
+| Bot | Web |
+|---|---|
+| `/today`, `/tomorrow`, `/week`, `/agenda` | Plan (day and week) |
+| `/replace_recipe`, `/reschedule`, `/remove`, `/dayoff`, `/dayon` | Plan → Change this meal / day off |
+| `/clear_past`, `/clear_future` | More → Plan tools |
+| Sending a PDF plan | More → Plan tools → Import a weekly plan |
+| `/scan`, `/scan_week`, `/scan_all`, `/scan_ingredienti_IT` | Recipe → Scan, More → Plan tools → Scan recipes |
+| `/clean_titles` | More → Plan tools |
+| `/all_ingredients_IT` | More → Italian ingredients |
+| `/recipes`, `/recipe_details`, `/addrecipe`, `/edit_recipe`, `/add_link` | Recipes |
+| `/report`, the "did you stick to the plan?" questions | Diet (day) and More → Adherence |
+| `/todo`, `/todo_add`, `/prep` | To do |
+| `/grocery`, `/grocery_tick` | Groceries |
+| `/upload_photo` | More → Meal photos |
+| `/language`, `/link_sources` | More → Settings |
+
+Scans and PDF extraction use the same AI queue as the bot: the web app writes the request,
+the bot applies the result and messages you on Telegram.
+
+**Only on the web — the diet regime and tracking** (personal: each person sees their own):
+- **Regime**: name, start date, target weight and pace, daily targets (energy, protein,
+  carbohydrates, fat, water), rules to remember and foods to avoid. Targets can be suggested
+  from sex, year of birth, height, weight and activity (Mifflin-St Jeor; a rough guide, not
+  medical advice).
+- **Day**: the planned meals with their nutrition, one tap to log each one (ate it /
+  something else / skipped), food eaten outside the plan, water, weight, and the totals
+  against the targets. Meals without nutrition data can be given their values.
+- **Body**: weight, waist and body fat with a chart and the progress to the target.
+- **Progress**: week by week, the meals on plan, average energy and weight change.
 
 **To Do list and groceries** (also in the bot as `/todo`, `/todo_add`, `/prep`, `/grocery`,
 `/grocery_tick`):
@@ -170,33 +202,23 @@ and recipe scanning stay in Telegram.
   idea does not come back.
 - The grocery list covers every planned meal of the week except days off. Identical
   ingredients are merged by name and each quantity is listed (`400 g + 200 g`). Meals whose
-  recipe has no ingredient list yet are named at the bottom: run `/scan_ingredienti_IT`.
+  recipe has no ingredient list yet are named at the bottom: run a Scan.
 
-**Install and run on the Pi** (next to the bot, same `.env` and `data/pieapple.db`):
+**Install on the Pi** (next to the bot, same `.env` and `data/pieapple.db`):
 
 ```
-.venv/bin/pip install -r requirements-web.txt
-.venv/bin/uvicorn web.app:create_app --factory --host 127.0.0.1 --port 8000   # quick test
+bash deploy/install-web.sh
 ```
 
-Run it as a service: `sudo cp deploy/pieappledietbot-web.service /etc/systemd/system/`, adjust
-`User=`/paths if needed, then `sudo systemctl enable --now pieappledietbot-web`.
+It runs the app as a service of the Pi user (`pieapple-diet-web`, no sudo needed) on
+`127.0.0.1:8001`. Pineapple Hub registers it on its first start and writes `HUB_SECRET`
+into this `.env`; from then on the app accepts only requests coming through the hub.
+Logs: `journalctl --user -u pieapple-diet-web -f`.
 
-**Sign-in uses Telegram Login**, which only works on a public HTTPS address. With
-[Tailscale Funnel](https://tailscale.com/kb/1223/funnel):
-
-1. Enable HTTPS certificates and Funnel for your tailnet in the Tailscale admin console.
-2. On the Pi: `sudo tailscale funnel --bg 8000`. It prints your address,
-   e.g. `https://<pi-name>.<tailnet>.ts.net`.
-3. In [@BotFather](https://t.me/BotFather): `/setdomain`, choose the bot, enter that hostname
-   (without `https://`).
-4. Set `WEB_SESSION_SECRET` in `.env` (see `.env.example`) and restart the web service.
-5. Open the address on your phone and sign in. Only the Telegram ids listed in
-   `OWNER_TELEGRAM_ID` / `EXTRA_TELEGRAM_IDS` are let in; everyone else gets "not authorized".
-
-Funnel makes the app reachable from the whole internet, so the login is the only gate:
-keep the bot token and `WEB_SESSION_SECRET` private. The app runs on `127.0.0.1` and is
-never exposed without Funnel (or another proxy you set up).
+**Without the hub** (remove `HUB_SECRET` from `.env`) the app signs in with Telegram Login,
+which needs a public HTTPS address (e.g. Tailscale Funnel) set in @BotFather with
+`/setdomain`, and lets in only `OWNER_TELEGRAM_ID` / `EXTRA_TELEGRAM_IDS`. Set
+`WEB_SESSION_SECRET` in `.env` (see `.env.example`).
 
 **Tests:** `pip install -r requirements-dev.txt && python -m pytest`.
 

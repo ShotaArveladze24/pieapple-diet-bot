@@ -13,12 +13,18 @@
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/app.js" defer></script>
 </head>
-<body{% if user_id %} class="has-nav"{% endif %}>
+<body{% if signed_in %} class="has-nav"{% endif %}>
+  {% if signed_in %}
+  <header class="appbar">
+    <a class="appname" href="/plan">🥗 Pieapple</a>
+    {% if hub_mode %}<a class="appswitch" href="/hub" title="Switch app">🔀 Apps</a>{% endif %}
+  </header>
+  {% endif %}
   <main class="wrap">
     {% if flash %}<p class="flash flash-{{ flash.kind }}" role="status">{{ flash.message }}</p>{% endif %}
     {% block content %}{% endblock %}
   </main>
-  {% if user_id %}
+  {% if signed_in %}
   <nav class="tabbar" aria-label="Main">
     {% for key, href, label in tabs %}
     <a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}</a>

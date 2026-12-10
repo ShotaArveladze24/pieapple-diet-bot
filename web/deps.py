@@ -5,6 +5,7 @@ import hmac
 import secrets
 from datetime import date, datetime
 from pathlib import Path
+from urllib.parse import unquote
 
 from fastapi import Depends, Request
 from fastapi.responses import RedirectResponse
@@ -17,6 +18,7 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 TABS = [
     ("plan", "/plan", "Plan"),
+    ("diet", "/diet", "Diet"),
     ("recipes", "/recipes", "Recipes"),
     ("todo", "/todo", "To do"),
     ("grocery", "/grocery", "Groceries"),
@@ -38,7 +40,36 @@ def get_conn(request: Request):
         conn.close()
 
 
+def from_hub(request: Request) -> bool:
+    """True when the request carries the hub's link key (see config.HUB_SECRET)."""
+    sent = request.headers.get("x-hub-secret", "")
+    return bool(config.HUB_SECRET) and bool(sent) and hmac.compare_digest(sent.encode(), config.HUB_SECRET.encode())
+
+
+def hub_user(request: Request) -> dict | None:
+    """Who the hub says is logged in. The Admin without a linked Telegram ID counts as the owner."""
+    if not from_hub(request):
+        return None
+    raw = request.headers.get("x-hub-user", "0")
+    user_id = int(raw) if raw.isdigit() else 0
+    return {"user_id": user_id or (config.OWNER_TELEGRAM_ID or 0),
+            "name": unquote(request.headers.get("x-hub-name", "")),
+            "admin": request.headers.get("x-hub-admin") == "1"}
+
+
+def current_user_id(request: Request) -> int:
+    if config.HUB_SECRET:
+        user = hub_user(request)
+        return user["user_id"] if user else 0
+    return request.session.get("user_id") or 0
+
+
 def require_user(request: Request) -> int:
+    if config.HUB_SECRET:
+        user = hub_user(request)
+        if user is None:
+            raise NotAuthenticated()
+        return user["user_id"]
     user_id = request.session.get("user_id")
     if user_id is None or (config.ALLOWED_TELEGRAM_IDS and user_id not in config.ALLOWED_TELEGRAM_IDS):
         request.session.clear()
@@ -93,7 +124,10 @@ def meal_labels(conn) -> dict[str, str]:
 def render(request: Request, name: str, active: str | None = None, status_code: int = 200, **context):
     flash_message = request.session.pop("flash", None)
     context.update(
-        user_id=request.session.get("user_id"),
+        user_id=current_user_id(request),
+        signed_in=bool(hub_user(request)) if config.HUB_SECRET else request.session.get("user_id") is not None,
+        hub_mode=bool(config.HUB_SECRET),
+        hub_name=(hub_user(request) or {}).get("name", "") if config.HUB_SECRET else request.session.get("name", ""),
         csrf_token=csrf_token(request),
         flash=flash_message,
         tabs=TABS,

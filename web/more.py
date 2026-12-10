@@ -11,6 +11,11 @@ from web.deps import flash, get_conn, meal_labels, page_deps, post_deps, redirec
 
 router = APIRouter()
 LANGUAGES = {"en": "English", "it": "Italiano", "es": "Español"}
+# Same choices as the bot's /link_sources
+LINK_MODES = {
+    "any": ("Links from any site", "Scan may pick a recipe link from any website."),
+    "restricted": ("Links from the usual sites only", "Scan only uses the websites most of your recipes already come from."),
+}
 
 
 @router.get("/more", dependencies=page_deps)
@@ -77,13 +82,15 @@ def manage_clear(request: Request, scope: str = Form(...), confirm: str = Form("
 @router.get("/settings", dependencies=page_deps)
 def settings(request: Request, conn=Depends(get_conn)):
     return render(request, "settings.html", active="more", languages=LANGUAGES,
-                  current=settings_service.get_content_language(conn) or "it")
+                  current=settings_service.get_content_language(conn) or "it",
+                  link_mode=settings_service.get_link_search_mode(conn), link_modes=LINK_MODES)
 
 
 @router.post("/settings", dependencies=post_deps)
-def settings_save(request: Request, language: str = Form(...), conn=Depends(get_conn)):
-    if language not in LANGUAGES:
+def settings_save(request: Request, language: str = Form(...), link_mode: str = Form("any"), conn=Depends(get_conn)):
+    if language not in LANGUAGES or link_mode not in LINK_MODES:
         raise HTTPException(status_code=404)
     settings_service.set_content_language(conn, language)
-    flash(request, f"Recipe content language set to {LANGUAGES[language]}.")
+    settings_service.set_link_search_mode(conn, link_mode)
+    flash(request, f"Settings saved: recipe content in {LANGUAGES[language]}, {LINK_MODES[link_mode][0].lower()}.")
     return redirect("/settings")

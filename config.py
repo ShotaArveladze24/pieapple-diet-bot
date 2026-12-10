@@ -43,3 +43,9 @@ WEB_COOKIE_SECURE = os.environ.get("WEB_COOKIE_SECURE", "1") != "0"
 
 # How long a login lasts, in days.
 WEB_SESSION_DAYS = int(os.environ.get("WEB_SESSION_DAYS", "30"))
+
+# --- Pineapple Hub (mini-pineapple/hub) ------------------------------------------------
+# Written into .env by the hub's Admin menu. When set, the web app accepts only requests
+# that come through the hub (which has already logged the user in with their Telegram ID)
+# and the Telegram Login button is not used. Remove it to go back to the stand-alone login.
+HUB_SECRET = os.environ.get("HUB_SECRET", "").strip()

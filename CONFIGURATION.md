@@ -28,6 +28,7 @@ SQLite database are all gitignored.
 | `WEB_SESSION_SECRET` | *(derived from the bot token)* | Web app only: secret that signs the login cookie. Set your own random value so rotating the bot token does not log you out |
 | `WEB_COOKIE_SECURE` | `1` | Web app only: marks the login cookie HTTPS-only. Set `0` only to test over plain HTTP |
 | `WEB_SESSION_DAYS` | `30` | Web app only: how long a login lasts |
+| `HUB_SECRET` | *(empty)* | Web app only: written by Pineapple Hub's Admin menu. When set, only requests coming through the hub are accepted and the hub's Telegram-ID login replaces Telegram Login. Remove it to use the web app on its own |
 
 No Anthropic API key is used anywhere in this bot. PDF plan extraction and recipe
 Scan (`/scan`, `/scan_week`, `/scan_all`, and `/edit_recipe`'s Scan button) queue a

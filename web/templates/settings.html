@@ -12,6 +12,13 @@
     {% endfor %}
     <p class="hint">Shared with the bot. It picks which recipe link opens first; this app's own text stays in English.</p>
   </fieldset>
+  <fieldset>
+    <legend>Recipe links found by Scan</legend>
+    {% for code, (label, hint) in link_modes.items() %}
+    <label class="check"><input type="radio" name="link_mode" value="{{ code }}"{% if link_mode == code %} checked{% endif %}> {{ label }}</label>
+    <p class="hint" style="margin:0 0 .4rem 1.9rem">{{ hint }}</p>
+    {% endfor %}
+  </fieldset>
   <button class="btn btn-primary">Save settings</button>
 </form>
 {% endblock %}
