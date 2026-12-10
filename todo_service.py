@@ -1,7 +1,8 @@
 """To Do list, meal-prep suggestions and the weekly grocery list.
 
 Shared by the Telegram bot and the web app: both read and write the same tables, so a
-task ticked in one place shows as done in the other.
+task ticked in one place shows as done in the other. Tasks and grocery ticks belong to one
+person (owner.current(), see owner.py).
 
 Prep suggestions are rule-based (keywords in a meal's ingredients, instructions, notes
 and dish name) - no AI is involved. A suggestion is only a proposal: it becomes a task
@@ -13,6 +14,7 @@ from datetime import date, datetime, timedelta
 
 import meal_detail_service
 import meal_service
+import owner
 
 # (rule_key, title template, keywords). Keywords are matched case-insensitively against
 # the meal's text; they cover the Italian, Spanish and English wording used in recipes.
@@ -48,9 +50,9 @@ def add_todo(
     if due_time and not due_date:
         raise ValueError("A due time needs a due date.")
     cursor = conn.execute(
-        """INSERT INTO todos (title, notes, kind, meal_id, due_date, due_time, remind)
-           VALUES (?, ?, ?, ?, ?, ?, ?)""",
-        (title, (notes or "").strip() or None, kind, meal_id, due_date or None, due_time or None,
+        """INSERT INTO todos (user_id, title, notes, kind, meal_id, due_date, due_time, remind)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (owner.current(), title, (notes or "").strip() or None, kind, meal_id, due_date or None, due_time or None,
          1 if remind else 0),
     )
     conn.commit()
@@ -77,27 +79,27 @@ def update_todo(
     conn.execute(
         """UPDATE todos SET title = ?, notes = ?, due_date = ?, due_time = ?, remind = ?,
                reminded_at = CASE WHEN due_date IS ? AND due_time IS ? THEN reminded_at ELSE NULL END
-           WHERE id = ?""",
+           WHERE id = ? AND user_id = ?""",
         (title, (notes or "").strip() or None, due_date or None, due_time or None,
-         1 if remind else 0, due_date or None, due_time or None, todo_id),
+         1 if remind else 0, due_date or None, due_time or None, todo_id, owner.current()),
     )
     conn.commit()
 
 
 def get_todo(conn: sqlite3.Connection, todo_id: int) -> sqlite3.Row | None:
-    return conn.execute("SELECT * FROM todos WHERE id = ?", (todo_id,)).fetchone()
+    return conn.execute("SELECT * FROM todos WHERE id = ? AND user_id = ?", (todo_id, owner.current())).fetchone()
 
 
 def set_done(conn: sqlite3.Connection, todo_id: int, done: bool) -> None:
     conn.execute(
-        "UPDATE todos SET done = ?, done_at = CASE WHEN ? THEN datetime('now') ELSE NULL END WHERE id = ?",
-        (1 if done else 0, 1 if done else 0, todo_id),
+        "UPDATE todos SET done = ?, done_at = CASE WHEN ? THEN datetime('now') ELSE NULL END WHERE id = ? AND user_id = ?",
+        (1 if done else 0, 1 if done else 0, todo_id, owner.current()),
     )
     conn.commit()
 
 
 def delete_todo(conn: sqlite3.Connection, todo_id: int) -> None:
-    conn.execute("DELETE FROM todos WHERE id = ?", (todo_id,))
+    conn.execute("DELETE FROM todos WHERE id = ? AND user_id = ?", (todo_id, owner.current()))
     conn.commit()
 
 
@@ -106,9 +108,10 @@ def list_open(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     return conn.execute(
         """SELECT todos.*, meals.dish_name AS meal_name, meals.date AS meal_date
            FROM todos LEFT JOIN meals ON meals.id = todos.meal_id
-           WHERE todos.done = 0
+           WHERE todos.done = 0 AND todos.user_id = ?
            ORDER BY todos.due_date IS NULL, todos.due_date, todos.due_time IS NULL,
-                    todos.due_time, todos.id"""
+                    todos.due_time, todos.id""",
+        (owner.current(),),
     ).fetchall()
 
 
@@ -116,20 +119,21 @@ def list_done(conn: sqlite3.Connection, limit: int = 20) -> list[sqlite3.Row]:
     return conn.execute(
         """SELECT todos.*, meals.dish_name AS meal_name, meals.date AS meal_date
            FROM todos LEFT JOIN meals ON meals.id = todos.meal_id
-           WHERE todos.done = 1 ORDER BY todos.done_at DESC, todos.id DESC LIMIT ?""",
-        (limit,),
+           WHERE todos.done = 1 AND todos.user_id = ? ORDER BY todos.done_at DESC, todos.id DESC LIMIT ?""",
+        (owner.current(), limit),
     ).fetchall()
 
 
 def clear_done(conn: sqlite3.Connection) -> int:
-    cursor = conn.execute("DELETE FROM todos WHERE done = 1")
+    cursor = conn.execute("DELETE FROM todos WHERE done = 1 AND user_id = ?", (owner.current(),))
     conn.commit()
     return cursor.rowcount
 
 
 def due_reminders(conn: sqlite3.Connection, now: datetime | None = None) -> list[sqlite3.Row]:
     """Open tasks with a reminder on whose due moment has passed and that have not been
-    reminded yet. A task with a date but no time is due at 08:00 that day."""
+    reminded yet, of every person (row["user_id"] says whom to remind). A task with a date
+    but no time is due at 08:00 that day."""
     now = now or datetime.now()
     due = []
     for row in conn.execute(
@@ -225,6 +229,8 @@ def accept_prep(conn: sqlite3.Connection, meal_id: int, rule_key: str, today: da
 
 
 def dismiss_prep(conn: sqlite3.Connection, meal_id: int, rule_key: str) -> None:
+    if meal_service.get_own_meal(conn, meal_id) is None:
+        return
     conn.execute("INSERT OR IGNORE INTO prep_dismissals (meal_id, rule_key) VALUES (?, ?)", (meal_id, rule_key))
     conn.commit()
 
@@ -252,7 +258,7 @@ def build_grocery_list(conn: sqlite3.Connection, week_start: date) -> dict:
     start = week_start.isoformat()
     end = (week_start + timedelta(days=6)).isoformat()
     days_off = set(meal_service.list_days_off_in_range(conn, start, end))
-    checked = {r["item_key"] for r in conn.execute("SELECT item_key FROM grocery_checks WHERE week_start = ?", (start,))}
+    checked = {r["item_key"] for r in conn.execute("SELECT item_key FROM grocery_checks WHERE week_start = ? AND user_id = ?", (start, owner.current()))}
 
     merged: dict[str, dict] = {}
     no_ingredients = []
@@ -282,12 +288,14 @@ def build_grocery_list(conn: sqlite3.Connection, week_start: date) -> dict:
 
 def set_grocery_checked(conn: sqlite3.Connection, week_start: str, item_key: str, checked: bool) -> None:
     if checked:
-        conn.execute("INSERT OR IGNORE INTO grocery_checks (week_start, item_key) VALUES (?, ?)", (week_start, item_key))
+        conn.execute("INSERT OR IGNORE INTO grocery_checks (user_id, week_start, item_key) VALUES (?, ?, ?)",
+                     (owner.current(), week_start, item_key))
     else:
-        conn.execute("DELETE FROM grocery_checks WHERE week_start = ? AND item_key = ?", (week_start, item_key))
+        conn.execute("DELETE FROM grocery_checks WHERE week_start = ? AND item_key = ? AND user_id = ?",
+                     (week_start, item_key, owner.current()))
     conn.commit()
 
 
 def reset_grocery_checks(conn: sqlite3.Connection, week_start: str) -> None:
-    conn.execute("DELETE FROM grocery_checks WHERE week_start = ?", (week_start,))
+    conn.execute("DELETE FROM grocery_checks WHERE week_start = ? AND user_id = ?", (week_start, owner.current()))
     conn.commit()

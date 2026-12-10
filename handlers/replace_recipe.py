@@ -123,7 +123,7 @@ async def handle_replace_ask(update: Update, context: ContextTypes.DEFAULT_TYPE)
     query = update.callback_query
     meal_id = int(query.data.split("_", 1)[1])
     conn = context.bot_data["conn"]
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
 
     await query.answer()
     if meal is None:
@@ -155,7 +155,7 @@ async def handle_replace_pick(update: Update, context: ContextTypes.DEFAULT_TYPE
     meal_id, recipe_id = int(meal_id_str), int(recipe_id_str)
     conn = context.bot_data["conn"]
 
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
     recipe = recipe_service.get_recipe(conn, recipe_id)
 
     await query.answer()

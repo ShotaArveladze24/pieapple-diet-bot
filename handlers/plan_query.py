@@ -135,7 +135,7 @@ async def handle_agenda_slot(update: Update, context: ContextTypes.DEFAULT_TYPE)
     query = update.callback_query
     meal_id = int(query.data.rsplit("_", 1)[1])
     conn = context.bot_data["conn"]
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
     recipe = recipe_service.get_recipe(conn, meal["recipe_id"]) if meal and meal["recipe_id"] else None
     if recipe is None:
         await query.answer("No meal planned for this slot.")

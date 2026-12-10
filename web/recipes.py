@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 
 import ingredient_service
 import meal_service
+import owner
 import recipe_service
 from web.deps import flash, get_conn, page_deps, post_deps, redirect, render
 
@@ -41,7 +42,7 @@ def recipe_view(request: Request, recipe_id: int, conn=Depends(get_conn)):
         request, "recipe.html", active="recipes", recipe=recipe, langs=LANGS,
         ingredients_it=ingredient_service.list_recipe_ingredients_it(conn, recipe_id),
         difficulty_labels=recipe_service.DIFFICULTY_LABELS,
-        planned=[m for m in meal_service.list_meals_for_recipe(conn, recipe_id)][:10],
+        planned=[m for m in meal_service.list_meals_for_recipe(conn, recipe_id) if m["user_id"] == owner.current()][:10],
     )
 
 

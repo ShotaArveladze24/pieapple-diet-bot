@@ -174,3 +174,26 @@ def link_meal_to_recipe(conn: sqlite3.Connection, dish_name: str, language: str,
         set_link_for_language(conn, recipe_id, language, link)
 
     return recipe_id
+
+
+def fill_meal_from_recipe(conn: sqlite3.Connection, meal_id: int, recipe: sqlite3.Row) -> bool:
+    """Copies the shared recipe's stored details into a meal where the meal has none, so a
+    dish already in someone else's plan (or scanned before) needs no new scan.
+    Returns True if anything was copied."""
+    meal = conn.execute("SELECT * FROM meals WHERE id = ?", (meal_id,)).fetchone()
+    if meal is None:
+        return False
+    updates = {}
+    for column in ("ingredients", "instructions", "calories", "macros_json"):
+        if not meal[column] and recipe[column]:
+            updates[column] = recipe[column]
+    if not meal["recipe_link"]:
+        link = pick_display_link(recipe)
+        if link:
+            updates["recipe_link"] = link
+    if not updates:
+        return False
+    assignments = ", ".join(f"{column} = ?" for column in updates)
+    conn.execute(f"UPDATE meals SET {assignments} WHERE id = ?", (*updates.values(), meal_id))
+    conn.commit()
+    return True

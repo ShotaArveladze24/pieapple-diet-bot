@@ -15,7 +15,7 @@ async def handle_nutrition(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     meal_id = int(query.data.split("_", 1)[1])
     conn = context.bot_data["conn"]
 
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
     if meal is None:
         await query.answer("Meal not found.")
         return

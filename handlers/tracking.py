@@ -93,7 +93,7 @@ async def handle_adherence_response(update: Update, context: ContextTypes.DEFAUL
     _, answer, meal_id_str = query.data.split("_")
     meal_id = int(meal_id_str)
     conn = context.bot_data["conn"]
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
 
     await query.answer()
     if meal is None:
@@ -121,7 +121,7 @@ async def handle_adherence_rating(update: Update, context: ContextTypes.DEFAULT_
     _, value, meal_id_str = query.data.split("_")
     meal_id = int(meal_id_str)
     conn = context.bot_data["conn"]
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
 
     await query.answer()
     if meal is None:

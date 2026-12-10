@@ -52,7 +52,7 @@ async def handle_clear_confirm(update: Update, context: ContextTypes.DEFAULT_TYP
     conn = context.bot_data["conn"]
     deleted = 0
     for meal_id in pending["meal_ids"]:
-        meal = meal_service.get_meal(conn, meal_id)
+        meal = meal_service.get_own_meal(conn, meal_id)
         if meal is None:
             continue
         meal_service.delete_meal(conn, meal_id)

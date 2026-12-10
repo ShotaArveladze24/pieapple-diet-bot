@@ -1,0 +1,15 @@
+# The Telegram bot as a service of the Pi user (no sudo needed to restart it, also from the
+# Pineapple Hub Admin menu). Installed by deploy/install-bot.sh into ~/.config/systemd/user/.
+# Logs: journalctl --user -u pieapple-diet-bot -f
+[Unit]
+Description=PieappleDietBot Telegram bot
+After=network-online.target
+
+[Service]
+WorkingDirectory=__DIR__
+ExecStart=__DIR__/.venv/bin/python bot.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

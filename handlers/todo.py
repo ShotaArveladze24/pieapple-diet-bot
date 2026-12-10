@@ -178,12 +178,13 @@ async def grocery_tick(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
 
 async def send_todo_reminders(context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Job (every minute): messages the owner for each task whose reminder is due."""
+    """Job (every minute): messages each person for their tasks whose reminder is due."""
     conn = context.bot_data["conn"]
-    chat_id = OWNER_TELEGRAM_ID or next(iter(ALLOWED_TELEGRAM_IDS), None)
-    if chat_id is None:
-        return
+    fallback = OWNER_TELEGRAM_ID or next(iter(ALLOWED_TELEGRAM_IDS), None)
     for todo in todo_service.due_reminders(conn):
+        chat_id = todo["user_id"] or fallback
+        if chat_id is None:
+            continue
         when = todo["due_date"] + (f" {todo['due_time']}" if todo["due_time"] else "")
         text = f"⏰ {todo['title']} (due {when})"
         if todo["notes"]:

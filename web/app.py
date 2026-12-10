@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 import config
+import owner
 import db
 from web import deps, telegram_login
 from web.deps import NotAuthenticated, redirect, render
@@ -54,6 +55,16 @@ def create_app(conn_factory=None, session_secret: str | None = None) -> FastAPI:
     if conn_factory is None:
         conn = default_factory()  # create/migrate tables once at startup
         conn.close()
+
+    @app.middleware("http")
+    async def _owner(request: Request, call_next):
+        """Whose meal plan this request works on (owner.py). Added before SessionMiddleware, so it
+        runs inside it and can read the session."""
+        token = owner.use(deps.current_user_id(request))
+        try:
+            return await call_next(request)
+        finally:
+            owner.reset(token)
 
     app.add_middleware(
         SessionMiddleware,

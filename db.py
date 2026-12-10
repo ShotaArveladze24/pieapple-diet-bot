@@ -26,6 +26,7 @@ def init_db(conn: sqlite3.Connection) -> None:
     _migrate_add_recipe_id_column(conn)
     _migrate_add_recipe_edit_columns(conn)
     _migrate_meal_type_to_meal_code(conn)
+    _migrate_per_user_plans(conn)
 
 
 def _migrate_add_recipe_id_column(conn: sqlite3.Connection) -> None:
@@ -124,3 +125,40 @@ def _migrate_meal_type_to_meal_code(conn: sqlite3.Connection) -> None:
         raise
     finally:
         conn.execute("PRAGMA foreign_keys = ON")
+
+
+def _migrate_per_user_plans(conn: sqlite3.Connection) -> None:
+    """Gives every person their own plan (see owner.py): adds user_id to plans, meals and
+    todos, and rebuilds days_off and grocery_checks with user_id in their primary key.
+    Everything that existed before belongs to the owner (OWNER_TELEGRAM_ID)."""
+    import owner
+
+    who = owner.default_user()
+    for table in ("plans", "meals", "todos"):
+        columns = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+        if "user_id" not in columns:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0")
+            conn.execute(f"UPDATE {table} SET user_id = ?", (who,))
+    rebuilds = {
+        "days_off": ("""CREATE TABLE days_off_new (
+                            user_id INTEGER NOT NULL DEFAULT 0, date TEXT NOT NULL, note TEXT,
+                            created_at TEXT DEFAULT (datetime('now')), PRIMARY KEY (user_id, date))""",
+                     "INSERT INTO days_off_new (user_id, date, note, created_at) "
+                     "SELECT ?, date, note, created_at FROM days_off"),
+        "grocery_checks": ("""CREATE TABLE grocery_checks_new (
+                                  user_id INTEGER NOT NULL DEFAULT 0, week_start TEXT NOT NULL,
+                                  item_key TEXT NOT NULL, PRIMARY KEY (user_id, week_start, item_key))""",
+                           "INSERT INTO grocery_checks_new (user_id, week_start, item_key) "
+                           "SELECT ?, week_start, item_key FROM grocery_checks"),
+    }
+    for table, (create, copy) in rebuilds.items():
+        columns = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+        if "user_id" in columns:
+            continue
+        conn.execute(create)
+        conn.execute(copy, (who,))
+        conn.execute(f"DROP TABLE {table}")
+        conn.execute(f"ALTER TABLE {table}_new RENAME TO {table}")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_meals_user_date ON meals(user_id, date)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_todos_user ON todos(user_id, done)")
+    conn.commit()

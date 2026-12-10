@@ -113,12 +113,19 @@ def save_extracted_plan(conn, plan: dict, source_filename: str) -> tuple[list[st
                 calories=meal.get("calories"),
                 macros=meal.get("macros"),
             )
-            recipe_id, _ = recipe_service.get_or_create_recipe(conn, dish_name)
+            # The recipe library is shared: a dish already known (from anyone's plan, by its name
+            # in any language) is reused, and its stored details fill in what the PDF left out.
+            existing = recipe_service.find_recipe_by_any_name(conn, dish_name)
+            recipe_id = existing["id"] if existing else recipe_service.get_or_create_recipe(conn, dish_name)[0]
             if meal.get("recipe_link"):
                 recipe_service.set_link_for_language(conn, recipe_id, language, meal["recipe_link"])
             meal_service.set_recipe_id(conn, meal_id, recipe_id)
+            reused = existing is not None and recipe_service.fill_meal_from_recipe(
+                conn, meal_id, recipe_service.get_recipe(conn, recipe_id))
 
             note = f" (moved to {target_date}, slot was taken)" if target_date != meal_date else ""
+            if reused:
+                note += " - recipe details taken from the library"
             label = meal_type_service.get_label(conn, meal_code)
             lines.append(f"  • {label}: {dish_name}{note}")
 

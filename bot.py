@@ -3,14 +3,18 @@
 import asyncio
 import logging
 
+from telegram import Update
 from telegram.ext import (
     Application,
     CallbackQueryHandler,
     CommandHandler,
     ContextTypes,
     MessageHandler,
+    TypeHandler,
     filters,
 )
+
+import owner
 
 from config import ALLOWED_TELEGRAM_IDS, OWNER_TELEGRAM_ID, TELEGRAM_BOT_TOKEN
 from db import get_connection, init_db
@@ -59,6 +63,12 @@ async def poll_ai_queue(context: ContextTypes.DEFAULT_TYPE) -> None:
         logger.exception("AI queue poll failed")
 
 
+async def set_owner(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Runs first for every update: the handlers then work on the sender's own plan (owner.py)."""
+    user = update.effective_user if isinstance(update, Update) else None
+    owner.use(user.id if user else None)
+
+
 def build_application() -> Application:
     application = Application.builder().token(TELEGRAM_BOT_TOKEN).post_init(on_startup).build()
 
@@ -73,6 +83,7 @@ def build_application() -> Application:
         todo.send_todo_reminders, interval=TODO_REMINDER_INTERVAL_SECONDS, first=20, name="todo_reminders"
     )
 
+    application.add_handler(TypeHandler(Update, set_owner), group=-1)
     application.add_handler(CommandHandler("start", onboarding.start))
     application.add_handler(CommandHandler("help", onboarding.help_command, filters=owner_filter))
     application.add_handler(CommandHandler("today", plan_query.today, filters=owner_filter))

@@ -13,6 +13,7 @@ import config
 import db
 import diet_service
 import meal_service
+import owner
 import recipe_service
 from web.app import create_app
 
@@ -103,8 +104,9 @@ def test_admin_without_telegram_id_counts_as_owner(hub_app, shared):
 
 # ------------------------------------------------------------------ diet
 
-def _meal(conn, day, code="LUN", name="Pasta al pomodoro", kcal=None):
-    plan_id = meal_service.get_or_create_manual_plan(conn)
+def _meal(conn, day, code="LUN", name="Pasta al pomodoro", kcal=None, user=ANNA):
+    with owner.as_user(user):
+        plan_id = meal_service.get_or_create_manual_plan(conn)
     meal_id = meal_service.add_meal(conn, plan_id, day, code, name)
     if kcal:
         meal_service.update_nutrition(conn, meal_id, kcal, {"protein_g": 15, "carbs_g": 80, "fat_g": 10})

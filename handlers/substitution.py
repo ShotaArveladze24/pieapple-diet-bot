@@ -15,7 +15,7 @@ async def handle_substitute_request(update: Update, context: ContextTypes.DEFAUL
     meal_id = int(query.data.split("_", 1)[1])
     conn = context.bot_data["conn"]
 
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
     if meal is None:
         await query.answer("Meal not found.")
         return
@@ -41,7 +41,7 @@ async def handle_substitute_confirm(update: Update, context: ContextTypes.DEFAUL
         return
 
     conn = context.bot_data["conn"]
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
     meal_service.apply_substitution(
         conn,
         meal_id,

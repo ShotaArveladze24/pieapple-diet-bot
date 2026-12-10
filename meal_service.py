@@ -4,13 +4,18 @@ import json
 import sqlite3
 from datetime import date, timedelta
 
+import owner
+
+# Plans, meals and days off belong to one person: the queries below work on owner.current()
+# (see owner.py); lookups by id (get_meal, ...) do not, so background work can use them.
+
 
 def create_plan(
     conn: sqlite3.Connection, source_filename: str, source_language: str, week_start_date: str
 ) -> int:
     cursor = conn.execute(
-        "INSERT INTO plans (source_filename, source_language, week_start_date) VALUES (?, ?, ?)",
-        (source_filename, source_language, week_start_date),
+        "INSERT INTO plans (user_id, source_filename, source_language, week_start_date) VALUES (?, ?, ?, ?)",
+        (owner.current(), source_filename, source_language, week_start_date),
     )
     conn.commit()
     return int(cursor.lastrowid)
@@ -20,7 +25,8 @@ def get_or_create_manual_plan(conn: sqlite3.Connection) -> int:
     """Restituisce l'id del plan 'manual' usato per le ricette aggiunte a mano,
     creandolo se non esiste ancora."""
     row = conn.execute(
-        "SELECT id FROM plans WHERE source_filename = 'manual' ORDER BY id LIMIT 1"
+        "SELECT id FROM plans WHERE source_filename = 'manual' AND user_id = ? ORDER BY id LIMIT 1",
+        (owner.current(),),
     ).fetchone()
     if row:
         return row["id"]
@@ -43,10 +49,11 @@ def add_meal(
 ) -> int:
     cursor = conn.execute(
         """INSERT INTO meals
-           (plan_id, date, meal_code, dish_name, description, ingredients, instructions,
+           (plan_id, user_id, date, meal_code, dish_name, description, ingredients, instructions,
             recipe_link, calories, macros_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           VALUES (?, (SELECT user_id FROM plans WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
+            plan_id,
             plan_id,
             meal_date,
             meal_code,
@@ -67,6 +74,11 @@ def get_meal(conn: sqlite3.Connection, meal_id: int) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM meals WHERE id = ?", (meal_id,)).fetchone()
 
 
+def get_own_meal(conn: sqlite3.Connection, meal_id: int) -> sqlite3.Row | None:
+    """The meal, only if it is in the current person's plan."""
+    return conn.execute("SELECT * FROM meals WHERE id = ? AND user_id = ?", (meal_id, owner.current())).fetchone()
+
+
 def get_plan(conn: sqlite3.Connection, plan_id: int) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM plans WHERE id = ?", (plan_id,)).fetchone()
 
@@ -74,13 +86,16 @@ def get_plan(conn: sqlite3.Connection, plan_id: int) -> sqlite3.Row | None:
 def list_meals_for_date(conn: sqlite3.Connection, meal_date: str) -> list[sqlite3.Row]:
     order = "CASE meal_code WHEN 'BRE' THEN 0 WHEN 'LUN' THEN 1 ELSE 2 END"
     return conn.execute(
-        f"SELECT * FROM meals WHERE date = ? ORDER BY {order}", (meal_date,)
+        f"SELECT * FROM meals WHERE date = ? AND user_id = ? ORDER BY {order}", (meal_date, owner.current())
     ).fetchall()
 
 
-def get_meal_by_date_type(conn: sqlite3.Connection, meal_date: str, meal_code: str) -> sqlite3.Row | None:
+def get_meal_by_date_type(
+    conn: sqlite3.Connection, meal_date: str, meal_code: str, user_id: int | None = None
+) -> sqlite3.Row | None:
     return conn.execute(
-        "SELECT * FROM meals WHERE date = ? AND meal_code = ?", (meal_date, meal_code)
+        "SELECT * FROM meals WHERE date = ? AND meal_code = ? AND user_id = ?",
+        (meal_date, meal_code, owner.current() if user_id is None else user_id),
     ).fetchone()
 
 
@@ -106,11 +121,15 @@ def apply_recipe_choice(conn: sqlite3.Connection, meal_id: int, recipe: sqlite3.
 
 
 def list_meals_before(conn: sqlite3.Connection, day_date: str) -> list[sqlite3.Row]:
-    return conn.execute("SELECT * FROM meals WHERE date < ? ORDER BY date", (day_date,)).fetchall()
+    return conn.execute(
+        "SELECT * FROM meals WHERE date < ? AND user_id = ? ORDER BY date", (day_date, owner.current())
+    ).fetchall()
 
 
 def list_meals_after(conn: sqlite3.Connection, day_date: str) -> list[sqlite3.Row]:
-    return conn.execute("SELECT * FROM meals WHERE date > ? ORDER BY date", (day_date,)).fetchall()
+    return conn.execute(
+        "SELECT * FROM meals WHERE date > ? AND user_id = ? ORDER BY date", (day_date, owner.current())
+    ).fetchall()
 
 
 def delete_meal(conn: sqlite3.Connection, meal_id: int) -> None:
@@ -124,8 +143,8 @@ def list_meals_for_range(
 ) -> list[sqlite3.Row]:
     order = "date, CASE meal_code WHEN 'BRE' THEN 0 WHEN 'LUN' THEN 1 ELSE 2 END"
     return conn.execute(
-        f"SELECT * FROM meals WHERE date BETWEEN ? AND ? ORDER BY {order}",
-        (start_date, end_date),
+        f"SELECT * FROM meals WHERE date BETWEEN ? AND ? AND user_id = ? ORDER BY {order}",
+        (start_date, end_date, owner.current()),
     ).fetchall()
 
 
@@ -214,7 +233,7 @@ def reschedule_meal(conn: sqlite3.Connection, meal_id: int, new_date: str) -> st
     occupied on the target date, swaps dates with the occupying meal instead of
     overwriting it, so no meal is silently lost. Returns 'swapped' or 'moved'."""
     meal = get_meal(conn, meal_id)
-    occupying = get_meal_by_date_type(conn, new_date, meal["meal_code"])
+    occupying = get_meal_by_date_type(conn, new_date, meal["meal_code"], meal["user_id"])
 
     if occupying is not None and occupying["id"] != meal_id:
         conn.execute("UPDATE meals SET date = ? WHERE id = ?", (meal["date"], occupying["id"]))
@@ -246,32 +265,35 @@ def report_bounds(reference: date | None = None) -> tuple[str, str]:
 
 def mark_day_off(conn: sqlite3.Connection, day_date: str, note: str | None = None) -> None:
     conn.execute(
-        "INSERT INTO days_off (date, note) VALUES (?, ?) "
-        "ON CONFLICT(date) DO UPDATE SET note = excluded.note",
-        (day_date, note),
+        "INSERT INTO days_off (user_id, date, note) VALUES (?, ?, ?) "
+        "ON CONFLICT(user_id, date) DO UPDATE SET note = excluded.note",
+        (owner.current(), day_date, note),
     )
     conn.commit()
 
 
 def unmark_day_off(conn: sqlite3.Connection, day_date: str) -> None:
-    conn.execute("DELETE FROM days_off WHERE date = ?", (day_date,))
+    conn.execute("DELETE FROM days_off WHERE date = ? AND user_id = ?", (day_date, owner.current()))
     conn.commit()
 
 
 def is_day_off(conn: sqlite3.Connection, day_date: str) -> bool:
-    row = conn.execute("SELECT 1 FROM days_off WHERE date = ?", (day_date,)).fetchone()
+    row = conn.execute(
+        "SELECT 1 FROM days_off WHERE date = ? AND user_id = ?", (day_date, owner.current())
+    ).fetchone()
     return row is not None
 
 
 def list_days_off_in_range(conn: sqlite3.Connection, start_date: str, end_date: str) -> list[str]:
     rows = conn.execute(
-        "SELECT date FROM days_off WHERE date BETWEEN ? AND ? ORDER BY date", (start_date, end_date)
+        "SELECT date FROM days_off WHERE date BETWEEN ? AND ? AND user_id = ? ORDER BY date",
+        (start_date, end_date, owner.current()),
     ).fetchall()
     return [row["date"] for row in rows]
 
 
 def list_all_days_off(conn: sqlite3.Connection) -> list[str]:
-    rows = conn.execute("SELECT date FROM days_off ORDER BY date").fetchall()
+    rows = conn.execute("SELECT date FROM days_off WHERE user_id = ? ORDER BY date", (owner.current(),)).fetchall()
     return [row["date"] for row in rows]
 
 
@@ -283,8 +305,8 @@ def week_adherence_report(conn: sqlite3.Connection, start_date: str, end_date: s
     for row in conn.execute(
         """SELECT consumption_log.* FROM consumption_log
            JOIN meals ON meals.id = consumption_log.meal_id
-           WHERE meals.date BETWEEN ? AND ?""",
-        (start_date, end_date),
+           WHERE meals.date BETWEEN ? AND ? AND meals.user_id = ?""",
+        (start_date, end_date, owner.current()),
     ):
         # sqlite3.Row has no .get(), so this dict (unlike the Row itself) is what makes
         # the .get(m["id"], {}).get("status") lookups below safe for unlogged meals.
@@ -313,7 +335,7 @@ def list_logged_meal_ids(conn: sqlite3.Connection, start_date: str, end_date: st
         for row in conn.execute(
             """SELECT DISTINCT consumption_log.meal_id FROM consumption_log
                JOIN meals ON meals.id = consumption_log.meal_id
-               WHERE meals.date BETWEEN ? AND ?""",
-            (start_date, end_date),
+               WHERE meals.date BETWEEN ? AND ? AND meals.user_id = ?""",
+            (start_date, end_date, owner.current()),
         )
     }

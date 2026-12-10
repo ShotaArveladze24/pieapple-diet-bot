@@ -10,6 +10,7 @@ import logging
 from telegram.ext import Application
 
 import ai_queue_service
+import owner
 import recipe_service
 from handlers import recipe_library, upload
 from text_utils import chunk_message
@@ -39,9 +40,10 @@ async def _handle_extract_plan(app: Application, request: dict, response: dict) 
 
     conn = app.bot_data["conn"]
     try:
-        summary_lines, week_start = upload.save_extracted_plan(
-            conn, response["result"], request["payload"]["source_filename"]
-        )
+        with owner.as_user(chat_id):  # the plan belongs to whoever sent the PDF
+            summary_lines, week_start = upload.save_extracted_plan(
+                conn, response["result"], request["payload"]["source_filename"]
+            )
     except ValueError:
         logger.exception("Invalid PDF plan payload from AI queue response %s", request["id"])
         await _notify(app, chat_id, upload.INVALID_PLAN_MESSAGE)

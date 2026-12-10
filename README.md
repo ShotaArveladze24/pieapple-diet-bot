@@ -7,6 +7,12 @@ nutrition). URL import and Google Calendar sync are disabled.
 The bot only responds to authorized Telegram accounts (`OWNER_TELEGRAM_ID` /
 `EXTRA_TELEGRAM_IDS` in `.env`) — everyone else is silently ignored.
 
+**Every person has their own plan.** Meals, days off, the To Do list and ticked groceries
+belong to the Telegram user who made them, in the bot and in the web app alike. The recipe
+library is shared: when a plan contains a dish someone already has (matched by its name in
+any language), its stored ingredients, instructions, nutrition and link are filled in, so it
+needs no new Scan. Data from before this change belongs to `OWNER_TELEGRAM_ID`.
+
 **No Anthropic API key is used anywhere.** PDF plan upload and recipe Scan (`/scan`,
 `/scan_week`, `/scan_all`, `/edit_recipe`'s Scan button) write a request file instead of
 calling Claude over the network; a separately scheduled Claude Code run (billed to a
@@ -128,17 +134,18 @@ Claude Code CLI under a Claude Pro subscription, not a metered API key).
    consumer once `claude` is logged in: `./deploy/run_ai_consumer.sh` (with nothing
    queued yet, it should just report 0 requests processed).
 
-6. **Install the bot as a systemd service** so it starts on boot and restarts if it
-   crashes. A template is in `deploy/pieappledietbot.service` — edit `User=`/
-   `WorkingDirectory=`/`ExecStart=` if your username or path differs from `ciccunitt` /
-   `/home/ciccunitt/pieapple-diet-bot`:
+6. **Install the bot as a service of the Pi user** so it starts on boot, restarts if it
+   crashes, and can be restarted without a password (also from the Pineapple Hub Admin
+   menu):
    ```bash
-   sudo cp deploy/pieappledietbot.service /etc/systemd/system/
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now pieappledietbot
-   sudo systemctl status pieappledietbot   # confirm it's running
-   journalctl -u pieappledietbot -f        # follow logs
+   bash deploy/install-bot.sh
+   systemctl --user status pieapple-diet-bot   # confirm it's running
+   journalctl --user -u pieapple-diet-bot -f   # follow logs
    ```
+   It needs `loginctl enable-linger $USER` once, so user services start at boot. If the old
+   system service `pieappledietbot` (deploy/pieappledietbot.service) is still running, the
+   script says so: only one copy of the bot may run, so turn the old one off with
+   `sudo systemctl disable --now pieappledietbot` and run the script again.
 
 7. **Install the AI queue consumer timer**, which runs `deploy/run_ai_consumer.sh`
    every minute — this is the process that actually does the Claude work (PDF

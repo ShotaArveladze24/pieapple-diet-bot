@@ -41,7 +41,7 @@ def tracking(request: Request, conn=Depends(get_conn)):
 @router.post("/tracking/log", dependencies=post_deps)
 def tracking_log(request: Request, meal_id: int = Form(...), answer: str = Form(...),
                  rating: str = Form(""), conn=Depends(get_conn)):
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
     if meal is None or answer not in ("yes", "no"):
         raise HTTPException(status_code=404)
     meal_service.log_consumption(conn, meal_id, "eaten_as_planned" if answer == "yes" else "eaten_different")

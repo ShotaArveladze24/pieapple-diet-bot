@@ -75,7 +75,7 @@ async def assign(request: Request, meal_date: str = Form(...), meal_code: str = 
 
 @router.post("/plan/meal/{meal_id}/replace", dependencies=post_deps)
 def replace(request: Request, meal_id: int, recipe_id: int = Form(...), next: str = Form(""), conn=Depends(get_conn)):
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
     recipe = recipe_service.get_recipe(conn, recipe_id)
     if meal is None or recipe is None:
         raise HTTPException(status_code=404)
@@ -86,7 +86,7 @@ def replace(request: Request, meal_id: int, recipe_id: int = Form(...), next: st
 
 @router.post("/plan/meal/{meal_id}/move", dependencies=post_deps)
 def move(request: Request, meal_id: int, new_date: str = Form(...), next: str = Form(""), conn=Depends(get_conn)):
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
     if meal is None:
         raise HTTPException(status_code=404)
     _parse_day_strict(new_date)
@@ -97,7 +97,7 @@ def move(request: Request, meal_id: int, new_date: str = Form(...), next: str = 
 
 @router.post("/plan/meal/{meal_id}/remove", dependencies=post_deps)
 def remove(request: Request, meal_id: int, next: str = Form(""), conn=Depends(get_conn)):
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
     if meal is None:
         raise HTTPException(status_code=404)
     meal_service.delete_meal(conn, meal_id)

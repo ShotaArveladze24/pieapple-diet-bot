@@ -17,7 +17,7 @@ async def remove_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
     meal_id = int(context.args[0])
     conn = context.bot_data["conn"]
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
     if meal is None:
         await update.message.reply_text(f"No scheduled meal found with id {meal_id}.")
         return
@@ -38,7 +38,7 @@ async def handle_remove_confirm(update: Update, context: ContextTypes.DEFAULT_TY
     query = update.callback_query
     meal_id = int(query.data.split("_", 1)[1])
     conn = context.bot_data["conn"]
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
 
     await query.answer()
     if meal is None:

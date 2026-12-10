@@ -7,6 +7,7 @@ import sqlite3
 from datetime import date, timedelta
 
 import meal_service
+import owner
 
 # Physical activity multipliers for the daily energy need (Mifflin-St Jeor x activity).
 ACTIVITY = {
@@ -31,6 +32,12 @@ STATUS_LABELS = {"eaten_as_planned": "As planned", "eaten_different": "Something
 
 
 # ------------------------------------------------------------------ goals
+
+
+def _as(user_id: int, func, *args):
+    """Calls a meal_service function on this person's plan."""
+    with owner.as_user(user_id):
+        return func(*args)
 
 def get_goals(conn: sqlite3.Connection, user_id: int) -> dict:
     row = conn.execute("SELECT * FROM diet_goals WHERE user_id = ?", (user_id,)).fetchone()
@@ -234,7 +241,7 @@ def day_summary(conn, user_id: int, day: str) -> dict:
     meals = []
     totals = {"kcal": 0, "protein_g": 0.0, "carbs_g": 0.0, "fat_g": 0.0}
     unknown = 0
-    for meal in meal_service.list_meals_for_date(conn, day):
+    for meal in _as(user_id, meal_service.list_meals_for_date, conn, day):
         status = latest_status(conn, meal["id"])
         nutrition = meal_nutrition(meal)
         counted = status is None or status["status"] == "eaten_as_planned"
@@ -266,7 +273,7 @@ def day_summary(conn, user_id: int, day: str) -> dict:
     return {"day": day, "goals": goals, "meals": meals, "food": food, "totals": totals, "bars": bars,
             "unknown": unknown, "water": water_ml, "water_target": water_target,
             "water_percent": min(100, round(water_ml / water_target * 100)),
-            "day_off": meal_service.is_day_off(conn, day)}
+            "day_off": _as(user_id, meal_service.is_day_off, conn, day)}
 
 
 # ------------------------------------------------------------------ weekly progress
@@ -282,7 +289,7 @@ def weekly_progress(conn, user_id: int, weeks: int = 8, today: date | None = Non
         start = monday - timedelta(days=7 * i)
         end = start + timedelta(days=6)
         last_day = min(end, today)
-        report = meal_service.week_adherence_report(conn, start.isoformat(), last_day.isoformat())
+        report = _as(user_id, meal_service.week_adherence_report, conn, start.isoformat(), last_day.isoformat())
         logged = report["on_plan"] + report["different"] + report["skipped"]
         kcal_days = []
         day = start
@@ -309,7 +316,7 @@ def _day_kcal(conn, user_id: int, day: str) -> int:
     food = conn.execute("SELECT COALESCE(SUM(kcal), 0) AS k, COUNT(*) AS n FROM food_log WHERE user_id = ? AND date = ?",
                         (user_id, day)).fetchone()
     kcal, tracked = food["k"], food["n"] > 0
-    for meal in meal_service.list_meals_for_date(conn, day):
+    for meal in _as(user_id, meal_service.list_meals_for_date, conn, day):
         status = latest_status(conn, meal["id"])
         if status is None:
             continue

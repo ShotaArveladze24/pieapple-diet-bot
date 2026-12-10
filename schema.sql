@@ -1,7 +1,10 @@
 -- Schema database per PieappleDietBot
 
+-- Plans, meals, days off, To Do items and grocery ticks belong to one person (user_id =
+-- Telegram user id, see owner.py). Recipes are a library shared by everyone.
 CREATE TABLE IF NOT EXISTS plans (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL DEFAULT 0,
     source_filename TEXT NOT NULL,
     source_language TEXT NOT NULL,
     week_start_date TEXT NOT NULL,
@@ -24,6 +27,7 @@ INSERT OR IGNORE INTO meal_types (code, label_it, label_es, label_en, sort_order
 CREATE TABLE IF NOT EXISTS meals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     plan_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL DEFAULT 0,
     date TEXT NOT NULL,
     meal_code TEXT NOT NULL REFERENCES meal_types(code),
     dish_name TEXT NOT NULL,
@@ -79,9 +83,11 @@ CREATE TABLE IF NOT EXISTS recipes (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_recipes_name ON recipes(name COLLATE NOCASE);
 
 CREATE TABLE IF NOT EXISTS days_off (
-    date TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL DEFAULT 0,
+    date TEXT NOT NULL,
     note TEXT,
-    created_at TEXT DEFAULT (datetime('now'))
+    created_at TEXT DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, date)
 );
 
 CREATE TABLE IF NOT EXISTS settings (
@@ -132,6 +138,7 @@ CREATE TABLE IF NOT EXISTS link_domain_stats (
 -- into, a task that was merely linked to it.
 CREATE TABLE IF NOT EXISTS todos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL DEFAULT 0,
     title TEXT NOT NULL,
     notes TEXT,
     kind TEXT NOT NULL DEFAULT 'free' CHECK (kind IN ('free', 'meal_prep')),
@@ -156,9 +163,10 @@ CREATE TABLE IF NOT EXISTS prep_dismissals (
 
 -- Ticked grocery items, per plan week (week_start = that week's Monday).
 CREATE TABLE IF NOT EXISTS grocery_checks (
+    user_id INTEGER NOT NULL DEFAULT 0,
     week_start TEXT NOT NULL,
     item_key TEXT NOT NULL,
-    PRIMARY KEY (week_start, item_key)
+    PRIMARY KEY (user_id, week_start, item_key)
 );
 
 -- Diet regime and tracking (web app). Personal data, so every row belongs to one

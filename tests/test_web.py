@@ -45,6 +45,7 @@ def shared():
 def client(shared, monkeypatch):
     monkeypatch.setattr(config, "TELEGRAM_BOT_TOKEN", BOT_TOKEN)
     monkeypatch.setattr(config, "ALLOWED_TELEGRAM_IDS", {OWNER})
+    monkeypatch.setattr(config, "OWNER_TELEGRAM_ID", OWNER)  # meals made in the tests are the owner's
     monkeypatch.setattr(config, "WEB_COOKIE_SECURE", False)
     app = create_app(conn_factory=lambda: KeepOpen(shared), session_secret="s" * 32)
     return TestClient(app)

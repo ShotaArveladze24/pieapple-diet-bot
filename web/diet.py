@@ -66,7 +66,7 @@ def diet_today(request: Request, day: str | None = None, conn=Depends(get_conn))
 @router.post("/diet/meal/{meal_id}/log", dependencies=post_deps)
 async def log_meal(request: Request, meal_id: int, conn=Depends(get_conn)):
     form = await _form(request)
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
     status = form.get("status", "")
     if meal is None or status not in diet_service.STATUS_LABELS:
         raise HTTPException(status_code=404)
@@ -82,7 +82,7 @@ async def log_meal(request: Request, meal_id: int, conn=Depends(get_conn)):
 @router.post("/diet/meal/{meal_id}/nutrition", dependencies=post_deps)
 async def meal_nutrition(request: Request, meal_id: int, conn=Depends(get_conn)):
     form = await _form(request)
-    meal = meal_service.get_meal(conn, meal_id)
+    meal = meal_service.get_own_meal(conn, meal_id)
     if meal is None:
         raise HTTPException(status_code=404)
     try:
