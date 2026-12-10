@@ -5,7 +5,8 @@ from a PDF, and ask the bot about your meals (today's dish, recipe, substitution
 nutrition). URL import and Google Calendar sync are disabled.
 
 The bot only responds to authorized Telegram accounts (`OWNER_TELEGRAM_ID` /
-`EXTRA_TELEGRAM_IDS` in `.env`) — everyone else is silently ignored.
+`EXTRA_TELEGRAM_IDS` in `.env`, and behind Pineapple Hub everyone its Admin menu gives
+access to Pieapple Diet, picked up within a minute) — everyone else is silently ignored.
 
 **Every person has their own plan.** Meals, days off, the To Do list and ticked groceries
 belong to the Telegram user who made them, in the bot and in the web app alike. The recipe

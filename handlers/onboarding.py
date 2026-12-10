@@ -6,6 +6,8 @@ the fixed bot UI text itself always stays English."""
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
+import access_control
+import config
 import settings_service
 from access_control import owner_only
 from config import ALLOWED_TELEGRAM_IDS
@@ -68,13 +70,13 @@ def _language_keyboard() -> InlineKeyboardMarkup:
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user_id = update.effective_user.id
-    if not ALLOWED_TELEGRAM_IDS:
+    if not ALLOWED_TELEGRAM_IDS and not config.HUB_SECRET:
         await update.message.reply_text(
             f"Your Telegram user id is {user_id}.\n"
             "Set it as OWNER_TELEGRAM_ID in the .env file and restart the bot."
         )
         return
-    if user_id not in ALLOWED_TELEGRAM_IDS:
+    if not access_control.is_allowed(user_id):
         await update.message.reply_text("This bot is private.")
         return
 

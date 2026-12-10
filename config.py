@@ -49,3 +49,6 @@ WEB_SESSION_DAYS = int(os.environ.get("WEB_SESSION_DAYS", "30"))
 # that come through the hub (which has already logged the user in with their Telegram ID)
 # and the Telegram Login button is not used. Remove it to go back to the stand-alone login.
 HUB_SECRET = os.environ.get("HUB_SECRET", "").strip()
+# Where the bot asks Pineapple Hub who may use it (access_control.py), and this app's name there.
+HUB_URL = os.environ.get("HUB_URL", "http://127.0.0.1:8100").strip()
+HUB_APP_SLUG = os.environ.get("HUB_APP_SLUG", "diet").strip()

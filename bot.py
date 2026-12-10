@@ -14,9 +14,10 @@ from telegram.ext import (
     filters,
 )
 
+import access_control
 import owner
 
-from config import ALLOWED_TELEGRAM_IDS, OWNER_TELEGRAM_ID, TELEGRAM_BOT_TOKEN
+from config import OWNER_TELEGRAM_ID, TELEGRAM_BOT_TOKEN
 from db import get_connection, init_db
 from handlers import (
     ai_consumer,
@@ -45,7 +46,7 @@ TODO_REMINDER_INTERVAL_SECONDS = 60
 
 logger = logging.getLogger(__name__)
 
-owner_filter = filters.User(user_id=list(ALLOWED_TELEGRAM_IDS)) if ALLOWED_TELEGRAM_IDS else filters.ALL
+owner_filter = access_control.allowed_filter  # .env IDs + the people Pineapple Hub allows
 
 
 async def on_startup(application: Application) -> None:
@@ -76,6 +77,10 @@ def build_application() -> Application:
     init_db(conn)
     application.bot_data["conn"] = conn
 
+    application.job_queue.run_repeating(
+        access_control.refresh_from_hub, interval=access_control.HUB_REFRESH_SECONDS, first=1,
+        name="hub_allowed_people",
+    )
     application.job_queue.run_repeating(
         poll_ai_queue, interval=AI_QUEUE_POLL_INTERVAL_SECONDS, first=15, name="ai_queue_poll"
     )

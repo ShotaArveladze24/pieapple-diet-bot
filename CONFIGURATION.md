@@ -29,6 +29,8 @@ SQLite database are all gitignored.
 | `WEB_COOKIE_SECURE` | `1` | Web app only: marks the login cookie HTTPS-only. Set `0` only to test over plain HTTP |
 | `WEB_SESSION_DAYS` | `30` | Web app only: how long a login lasts |
 | `HUB_SECRET` | *(empty)* | Web app only: written by Pineapple Hub's Admin menu. When set, only requests coming through the hub are accepted and the hub's Telegram-ID login replaces Telegram Login. Remove it to use the web app on its own |
+| `HUB_URL` | `http://127.0.0.1:8100` | Where the bot asks Pineapple Hub who may use it (every minute, with `HUB_SECRET`). The people the Admin menu gives access to Pieapple Diet can use the bot as well as those in `OWNER_TELEGRAM_ID` / `EXTRA_TELEGRAM_IDS` |
+| `HUB_APP_SLUG` | `diet` | This app's short name in the hub |
 
 No Anthropic API key is used anywhere in this bot. PDF plan extraction and recipe
 Scan (`/scan`, `/scan_week`, `/scan_all`, and `/edit_recipe`'s Scan button) queue a
