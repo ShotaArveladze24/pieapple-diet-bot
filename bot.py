@@ -15,6 +15,7 @@ from telegram.ext import (
 )
 
 import access_control
+import error_notify
 import owner
 
 from config import OWNER_TELEGRAM_ID, TELEGRAM_BOT_TOKEN
@@ -269,14 +270,27 @@ def build_application() -> Application:
     return application
 
 
+_transient = error_notify.TransientTracker()
+
+
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
-    logger.exception("Unhandled error while processing update", exc_info=context.error)
-    if OWNER_TELEGRAM_ID is None:
-        return
+    error = context.error
+    if error_notify.is_transient(error):
+        # A dropped connection to Telegram (httpx.ReadError & co.): python-telegram-bot retries by itself, so it is
+        # only logged; the owner hears about it only if it keeps happening (see error_notify.py).
+        logger.warning("Temporary network error talking to Telegram (retried automatically): %r", error)
+        if OWNER_TELEGRAM_ID is None or not _transient.should_notify():
+            return
+        text = ("⚠️ The connection between the Pi and Telegram keeps dropping "
+                f"({error_notify.THRESHOLD} times in {error_notify.WINDOW // 60} minutes; last: {error}). "
+                "The bot retries by itself; if it lasts, check the Pi's Wi-Fi or internet connection.")
+    else:
+        logger.exception("Unhandled error while processing update", exc_info=error)
+        if OWNER_TELEGRAM_ID is None:
+            return
+        text = f"An error occurred: {error}"
     try:
-        await context.bot.send_message(
-            chat_id=OWNER_TELEGRAM_ID, text=f"An error occurred: {context.error}"
-        )
+        await context.bot.send_message(chat_id=OWNER_TELEGRAM_ID, text=text)
     except Exception:
         logger.exception("Could not notify the user about the error")
 
