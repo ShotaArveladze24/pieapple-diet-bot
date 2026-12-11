@@ -200,7 +200,9 @@ details[open] > summary::before { transform: rotate(45deg); }
 }
 
 /* App bar (switch app when behind Pineapple Hub) */
-.appbar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; max-width: 38rem; margin: 0 auto; padding: 0.6rem var(--gutter) 0; }
+/* Stays at the top while the page scrolls, so the 🔀 Apps link back to Pineapple Hub is always on screen.
+   The shadow trick paints the bar's background across the full width without widening the bar. */
+.appbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; max-width: 38rem; margin: 0 auto; padding: 0.5rem var(--gutter); background: var(--salt); box-shadow: 0 0 0 100vmax var(--salt), 0 1px 0 100vmax var(--line); clip-path: inset(0 -100vmax -1px); }
 .appname { font: 800 1rem var(--font-display); text-decoration: none; }
 .appswitch { display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0.15rem 0.75rem; border: 1.5px solid var(--line); border-radius: 999px; background: var(--paper); font-size: 0.875rem; font-weight: 700; text-decoration: none; }
 @media (max-width: 26rem) { .tabbar a { font-size: 0.75rem; } }
