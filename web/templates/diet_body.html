@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Weight and measurements - Pieapple{% endblock %}
+{% block title %}Weight and measurements{{ ' - Pieapple' }}{% endblock %}
 {% block content %}
 {% include "_diet_nav.html" %}
 <header class="pagehead"><h1>Weight and measurements</h1></header>
@@ -8,14 +8,14 @@
 <dl class="stats">
   <div><dt>Now</dt><dd>{{ progress.current }}</dd></div>
   <div><dt>Change</dt><dd>{{ '%+.1f'|format(progress.change) }}</dd></div>
-  <div><dt>{{ 'To go' if progress.to_go is not none else 'Start' }}</dt><dd>{{ progress.to_go|abs if progress.to_go is not none else progress.start }}</dd></div>
+  <div><dt>{{ _('To go') if progress.to_go is not none else _('Start') }}</dt><dd>{{ progress.to_go|abs if progress.to_go is not none else progress.start }}</dd></div>
 </dl>
-<p class="hint">Kilograms{% if goals.start_date %}, change since {{ goals.start_date }}{% endif %}{% if progress.percent is not none %}. {{ progress.percent }}% of the way to {{ progress.target }} kg{% endif %}.</p>
+<p class="hint">Kilograms{% if goals.start_date %}, change since {{ goals.start_date }}{% endif %}{% if progress.percent is not none %}. {{ _("{percent}% of the way to {target} kg", percent=progress.percent, target=progress.target) }}{% endif %}.</p>
 {% endif %}
 
 {% if chart %}
 <figure class="chart">
-  <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-label="Weight from {{ chart.first }} to {{ chart.last }}, between {{ chart.low }} and {{ chart.high }} kg">
+  <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-label="{{ _('Weight from {first} to {last}, between {low} and {high} kg', first=chart.first, last=chart.last, low=chart.low, high=chart.high) }}">
     {% if chart.target_y is not none %}<line x1="0" x2="{{ chart.width }}" y1="{{ chart.target_y }}" y2="{{ chart.target_y }}" class="chart-target"/>{% endif %}
     <path d="{{ chart.path }}" class="chart-line"/>
     {% for x, y in chart.points %}<circle cx="{{ x }}" cy="{{ y }}" r="2.6" class="chart-dot"/>{% endfor %}
@@ -46,7 +46,7 @@
     {% for e in entries %}
     <li class="logrow">
       <p><strong>{{ e.date }}</strong> {% if e.weight_kg is not none %}{{ e.weight_kg }} kg{% endif %}{% if e.waist_cm is not none %} · waist {{ e.waist_cm }} cm{% endif %}{% if e.body_fat_pct is not none %} · fat {{ e.body_fat_pct }}%{% endif %}{% if e.note %}<br><span class="muted small">{{ e.note }}</span>{% endif %}</p>
-      <form method="post" action="/diet/body/{{ e.id }}/delete" data-confirm="Remove the measurement of {{ e.date }}?"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn btn-quiet">Remove</button></form>
+      <form method="post" action="/diet/body/{{ e.id }}/delete" data-confirm="{{ _('Remove the measurement of {date}?', date=e.date) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn btn-quiet">Remove</button></form>
     </li>
     {% endfor %}
   </ul>

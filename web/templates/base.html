@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ page_lang() }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -27,7 +27,7 @@
   {% if signed_in %}
   <nav class="tabbar" aria-label="Main">
     {% for key, href, label in tabs %}
-    <a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}</a>
+    <a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ label|say }}</a>
     {% endfor %}
   </nav>
   {% endif %}

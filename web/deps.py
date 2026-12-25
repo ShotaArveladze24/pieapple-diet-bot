@@ -12,9 +12,11 @@ from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 import config
+from web import i18n
 
 BASE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+i18n.setup(templates.env)
 
 TABS = [
     ("plan", "/plan", "Plan"),
@@ -116,13 +118,21 @@ def safe_next(value: str | None, fallback: str) -> str:
 
 
 def meal_labels(conn) -> dict[str, str]:
-    """BRE/LUN/DIN -> English label. The web UI is English regardless of the bot's
-    content-language setting, which only affects dish content."""
-    return {row["code"]: row["label_en"] for row in conn.execute("SELECT code, label_en FROM meal_types")}
+    """BRE/LUN/DIN -> label in the page language (web/i18n.py), whatever the bot's content-language
+    setting, which only affects dish content."""
+    column = f"label_{i18n.lang()}"
+    return {row["code"]: row[column] for row in conn.execute("SELECT * FROM meal_types")}
+
+
+def set_language(request: Request) -> None:
+    """The page language: the one chosen in the hub, else the browser's (web/i18n.py)."""
+    i18n.use(i18n.choose(request.headers.get("x-hub-lang"), request.headers.get("accept-language")))
 
 
 def render(request: Request, name: str, active: str | None = None, status_code: int = 200, **context):
     flash_message = request.session.pop("flash", None)
+    if flash_message:
+        flash_message = {**flash_message, "message": i18n.say(flash_message["message"])}
     context.update(
         user_id=current_user_id(request),
         signed_in=bool(hub_user(request)) if config.HUB_SECRET else request.session.get("user_id") is not None,

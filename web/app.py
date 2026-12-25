@@ -16,7 +16,7 @@ from starlette.middleware.sessions import SessionMiddleware
 import config
 import owner
 import db
-from web import deps, telegram_login
+from web import deps, i18n, telegram_login
 from web.deps import NotAuthenticated, redirect, render
 
 
@@ -61,6 +61,7 @@ def create_app(conn_factory=None, session_secret: str | None = None) -> FastAPI:
         """Whose meal plan this request works on (owner.py). Added before SessionMiddleware, so it
         runs inside it and can read the session."""
         token = owner.use(deps.current_user_id(request))
+        deps.set_language(request)
         try:
             return await call_next(request)
         finally:
@@ -84,10 +85,11 @@ def create_app(conn_factory=None, session_secret: str | None = None) -> FastAPI:
         @app.middleware("http")
         async def _hub_only(request: Request, call_next):
             """Behind Pineapple Hub every page must come through the hub (it does the login)."""
+            deps.set_language(request)
             if not request.url.path.startswith("/static/") and not deps.from_hub(request):
                 return HTMLResponse(
                     "<!doctype html><meta charset=utf-8><title>Pieapple</title><p style='font:1.1rem system-ui;"
-                    "margin:2rem'>Open Pieapple from the apps page, after logging in there.</p>",
+                    "margin:2rem'>" + i18n.t("Open Pieapple from the apps page, after logging in there.") + "</p>",
                     status_code=403, headers={"X-Hub-Required": "1"})
             return await call_next(request)
 
@@ -97,7 +99,7 @@ def create_app(conn_factory=None, session_secret: str | None = None) -> FastAPI:
             return render(request, "error.html", status_code=exc.status_code, title=(
                 "Page not found" if exc.status_code == 404 else "Request blocked"
             ), detail=exc.detail if exc.status_code == 403 else "That page does not exist.")
-        return HTMLResponse(str(exc.detail), status_code=exc.status_code)
+        return HTMLResponse(i18n.say(exc.detail), status_code=exc.status_code)
 
     @app.get("/", include_in_schema=False)
     def index():

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Diet regime - Pieapple{% endblock %}
+{% block title %}Diet regime{{ ' - Pieapple' }}{% endblock %}
 {% block content %}
 {% include "_diet_nav.html" %}
 <header class="pagehead"><h1>Diet regime</h1><p class="muted">Your goals and daily targets. Only you see them.</p></header>
@@ -23,7 +23,7 @@
       <label>Target weight (kg) <input type="number" step="0.1" min="30" max="250" name="target_weight_kg" value="{{ g.target_weight_kg if g.target_weight_kg is not none else '' }}"></label>
     </div>
     <label>Pace
-      <select name="pace"><option value="">—</option>{% for code, (kg, label) in pace.items() %}<option value="{{ code }}"{% if g.pace == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <select name="pace"><option value="">—</option>{% for code, (kg, label) in pace.items() %}<option value="{{ code }}"{% if g.pace == code %} selected{% endif %}>{{ label|say }}</option>{% endfor %}</select>
     </label>
   </fieldset>
 
@@ -47,7 +47,7 @@
       <label>Height (cm) <input type="number" step="0.5" min="100" max="230" name="height_cm" value="{{ g.height_cm if g.height_cm is not none else '' }}"></label>
     </div>
     <label>Activity
-      <select name="activity"><option value="">—</option>{% for code, (f, label) in activity.items() %}<option value="{{ code }}"{% if g.activity == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <select name="activity"><option value="">—</option>{% for code, (f, label) in activity.items() %}<option value="{{ code }}"{% if g.activity == code %} selected{% endif %}>{{ label|say }}</option>{% endfor %}</select>
     </label>
   </fieldset>
 

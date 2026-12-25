@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Diet {{ selected.strftime('%d %B') }} - Pieapple{% endblock %}
+{% block title %}Diet {{ dfmt(selected, '%d %B') }}{{ ' - Pieapple' }}{% endblock %}
 {% block content %}
 {% include "_diet_nav.html" %}
 <header class="dayhead">
   <div class="daynum" aria-hidden="true">{{ selected.day }}</div>
   <div>
-    <h1>{{ selected.strftime('%A') }}</h1>
-    <p class="muted">{{ selected.strftime('%d %B %Y') }}{% if iso == today %} - today{% endif %}{% if s.day_off %} - day off{% endif %}</p>
+    <h1>{{ dfmt(selected, '%A') }}</h1>
+    <p class="muted">{{ dfmt(selected, '%d %B %Y') }}{% if iso == today %} - {{ _("today") }}{% endif %}{% if s.day_off %} - day off{% endif %}</p>
   </div>
 </header>
 <div class="pager">
@@ -24,13 +24,13 @@
   <ul class="bars">
     {% for b in s.bars %}
     <li class="bar{% if b.over %} is-over{% endif %}">
-      <span class="bar-label">{{ b.label }}</span>
+      <span class="bar-label">{{ b.label|say }}</span>
       <span class="bar-value"><strong>{{ b.value }}</strong>{% if b.target %} / {{ b.target }}{% endif %} {{ b.unit }}</span>
       {% if b.percent is not none %}<span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: {{ b.percent }}%"></span></span>{% endif %}
     </li>
     {% endfor %}
   </ul>
-  {% if s.unknown %}<p class="hint">{{ s.unknown }} planned meal{{ 's' if s.unknown != 1 }} without nutrition data {{ 'is' if s.unknown == 1 else 'are' }} not counted. Add the values under the meal.</p>{% endif %}
+  {% if s.unknown %}<p class="hint">{{ _n("{n} planned meal without nutrition data is not counted.", "{n} planned meals without nutrition data are not counted.", s.unknown) }} Add the values under the meal.</p>{% endif %}
 </section>
 
 <section class="section" aria-labelledby="meals-h">
@@ -41,8 +41,8 @@
     <li class="dietmeal">
       <p class="slot-label">{{ labels.get(m.meal_code, m.meal_code) }}</p>
       <p class="dish-sm"><strong>{{ m.dish_name }}</strong>
-        {% if item.status %}<span class="chip chip-static status-{{ item.status }}">{{ status_labels[item.status] }}</span>{% endif %}</p>
-      <p class="muted small">{% if n %}{{ n.kcal }} kcal{% if n.protein_g is not none %} · P {{ n.protein_g }} g · C {{ n.carbs_g }} g · F {{ n.fat_g }} g{% endif %}{% else %}Nutrition unknown{% endif %}
+        {% if item.status %}<span class="chip chip-static status-{{ item.status }}">{{ status_labels[item.status]|say }}</span>{% endif %}</p>
+      <p class="muted small">{% if n %}{{ n.kcal }} kcal{% if n.protein_g is not none %} · {{ _("P") }} {{ n.protein_g }} g · {{ _("C") }} {{ n.carbs_g }} g · {{ _("F") }} {{ n.fat_g }} g{% endif %}{% else %}Nutrition unknown{% endif %}
         {% if not item.counted %} · not counted{% endif %}</p>
       <form method="post" action="/diet/meal/{{ m.id }}/log" class="actions">
         <input type="hidden" name="csrf" value="{{ csrf_token }}">
@@ -51,7 +51,7 @@
         <button class="btn{% if item.status == 'skipped' %} btn-primary{% endif %}" name="status" value="skipped">Skipped</button>
       </form>
       <details>
-        <summary>{{ 'Change nutrition' if n else 'Add nutrition' }}</summary>
+        <summary>{{ _('Change nutrition') if n else _('Add nutrition') }}</summary>
         <form method="post" action="/diet/meal/{{ m.id }}/nutrition" class="stack panel">
           <input type="hidden" name="csrf" value="{{ csrf_token }}">
           <div class="grid4">
@@ -75,8 +75,8 @@
   <ul class="list">
     {% for f in s.food %}
     <li class="logrow">
-      <p><strong>{{ f.description }}</strong><br><span class="muted small">{% if f.meal_code %}{{ labels.get(f.meal_code, 'Snack') }} · {% endif %}{{ f.kcal if f.kcal is not none else '?' }} kcal{% if f.protein_g is not none %} · P {{ f.protein_g }} g{% endif %}{% if f.carbs_g is not none %} · C {{ f.carbs_g }} g{% endif %}{% if f.fat_g is not none %} · F {{ f.fat_g }} g{% endif %}</span></p>
-      <form method="post" action="/diet/food/{{ f.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="next" value="/diet?day={{ iso }}"><button class="btn btn-quiet" aria-label="Remove {{ f.description }}">Remove</button></form>
+      <p><strong>{{ f.description }}</strong><br><span class="muted small">{% if f.meal_code %}{{ labels.get(f.meal_code, _('Snack')) }} · {% endif %}{{ f.kcal if f.kcal is not none else '?' }} kcal{% if f.protein_g is not none %} · {{ _("P") }} {{ f.protein_g }} g{% endif %}{% if f.carbs_g is not none %} · {{ _("C") }} {{ f.carbs_g }} g{% endif %}{% if f.fat_g is not none %} · {{ _("F") }} {{ f.fat_g }} g{% endif %}</span></p>
+      <form method="post" action="/diet/food/{{ f.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="next" value="/diet?day={{ iso }}"><button class="btn btn-quiet" aria-label="{{ _('Remove {name}', name=f.description) }}">Remove</button></form>
     </li>
     {% endfor %}
   </ul>
@@ -115,7 +115,7 @@
 <section class="section" aria-labelledby="weight-h">
   <h2 id="weight-h">Weight</h2>
   {% if progress %}
-  <p>Now <strong>{{ progress.current }} kg</strong>{% if progress.change %} ({{ '%+.1f'|format(progress.change) }} kg since the start){% endif %}{% if progress.to_go is not none %}, {{ progress.to_go|abs }} kg {{ 'to go' if progress.to_go > 0 else 'below target' if progress.to_go < 0 else '' }}{% endif %}. <a href="/diet/body">Chart</a></p>
+  <p>Now <strong>{{ progress.current }} kg</strong>{% if progress.change %} ({{ '%+.1f'|format(progress.change) }} kg since the start){% endif %}{% if progress.to_go is not none %}, {{ progress.to_go|abs }} kg {{ _('to go') if progress.to_go > 0 else _('below target') if progress.to_go < 0 else '' }}{% endif %}. <a href="/diet/body">Chart</a></p>
   {% endif %}
   <form method="post" action="/diet/body" class="search">
     <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="day" value="{{ iso }}"><input type="hidden" name="next" value="/diet?day={{ iso }}">

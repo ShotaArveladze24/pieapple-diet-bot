@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}{{ selected.strftime('%A %d %B') }} - Pieapple{% endblock %}
+{% block title %}{{ dfmt(selected, '%A %d %B') }}{{ ' - Pieapple' }}{% endblock %}
 {% block content %}
 <header class="dayhead">
   <div class="daynum" aria-hidden="true">{{ selected.day }}</div>
   <div>
-    <h1>{{ selected.strftime('%A') }}</h1>
-    <p class="muted">{{ selected.strftime('%d %B %Y') }}{% if iso == today %} - today{% endif %}</p>
+    <h1>{{ dfmt(selected, '%A') }}</h1>
+    <p class="muted">{{ dfmt(selected, '%d %B %Y') }}{% if iso == today %} - {{ _("today") }}{% endif %}</p>
   </div>
 </header>
 
@@ -37,7 +37,7 @@
       {% set meal = row.meal %}{% set d = row.details %}
       <h2 class="dish">{{ meal.dish_name }}</h2>
       {% if meal.is_substitution %}<p class="muted">Substituted dish</p>{% endif %}
-      {% if d.links %}<p class="chips">{% for label, url in d.links %}<a class="chip" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }}</a>{% endfor %}</p>
+      {% if d.links %}<p class="chips">{% for label, url in d.links %}<a class="chip" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label|say }}</a>{% endfor %}</p>
       {% elif d.link %}<p class="chips"><a class="chip" href="{{ d.link }}" target="_blank" rel="noopener noreferrer">Open link</a></p>{% endif %}
 
       <details>
@@ -48,7 +48,7 @@
             <ul class="plain">{% for item in d.ingredients %}<li>{{ item.name }}{% if item.quantity %} <span class="muted">- {{ item.quantity }}</span>{% endif %}</li>{% endfor %}</ul>
           {% endif %}
           {% if d.instructions %}<h3>Method</h3><p class="prose">{{ d.instructions }}</p>{% endif %}
-          {% if d.extra %}<ul class="plain facts">{% for line in d.extra %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+          {% if d.extra %}<ul class="plain facts">{% for line in d.extra %}<li>{{ line|say }}</li>{% endfor %}</ul>{% endif %}
           {% if not d.ingredients and not d.instructions and not d.extra and not d.link %}
             <p class="muted">No ingredients or method saved for this dish yet.</p>
           {% endif %}
@@ -77,7 +77,7 @@
             <button class="btn">Move meal</button>
             <p class="hint">If that day already has this meal slot filled, the two swap places.</p>
           </form>
-          <form method="post" action="/plan/meal/{{ meal.id }}/remove" data-confirm="Remove {{ meal.dish_name }} from the plan?">
+          <form method="post" action="/plan/meal/{{ meal.id }}/remove" data-confirm="{{ _('Remove {name} from the plan?', name=meal.dish_name) }}">
             <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next_url }}">
             <button class="btn btn-danger">Remove from plan</button>
           </form>
@@ -98,7 +98,7 @@
                 {% for r in recipes %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
               </select>
             </label>
-            <button class="btn btn-primary">Add to {{ row.label|lower }}</button>
+            <button class="btn btn-primary">{{ _("Add to {meal}", meal=row.label|lower) }}</button>
           </form>
           {% else %}
           <p class="muted">The recipe library is empty. <a href="/recipes">Add a recipe</a> first.</p>
@@ -111,7 +111,7 @@
 </ol>
 
 {% if not is_off %}
-<form method="post" action="/plan/day/{{ iso }}/off" class="inline-form" data-confirm="Mark {{ iso }} as a day off?">
+<form method="post" action="/plan/day/{{ iso }}/off" class="inline-form" data-confirm="{{ _('Mark {date} as a day off?', date=iso) }}">
   <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next_url }}">
   <button class="btn btn-quiet">Mark this day as off the plan</button>
 </form>

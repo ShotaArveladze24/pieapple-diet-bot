@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}To do - Pieapple{% endblock %}
+{% block title %}To do{{ ' - Pieapple' }}{% endblock %}
 {% block content %}
 <header class="pagehead"><h1>To do</h1><p class="muted">{{ open_tasks|length }} open</p></header>
 
@@ -26,7 +26,7 @@
   <ul class="list">
     {% for s in suggestions %}
     <li class="suggest">
-      <p><strong>{{ s.title }}</strong><br><span class="muted">For {{ s.dish }} on {{ s.meal_date }}. Reminder {{ s.due_date }} at {{ s.due_time }}.</span></p>
+      <p><strong>{{ s.title|say }}</strong><br><span class="muted">For {{ s.dish }} on {{ s.meal_date }}. Reminder {{ s.due_date }} at {{ s.due_time }}.</span></p>
       <div class="actions">
         <form method="post" action="/prep/accept"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="meal_id" value="{{ s.meal_id }}"><input type="hidden" name="rule_key" value="{{ s.rule_key }}"><button class="btn">Add task</button></form>
         <form method="post" action="/prep/dismiss"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="meal_id" value="{{ s.meal_id }}"><input type="hidden" name="rule_key" value="{{ s.rule_key }}"><button class="btn btn-quiet">Dismiss</button></form>
@@ -44,10 +44,10 @@
     <li class="task{% if is_overdue(t) %} is-overdue{% endif %}">
       <form method="post" action="/todo/{{ t.id }}/done">
         <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="done" value="1">
-        <button class="tick" aria-label="Mark {{ t.title }} as done"></button>
+        <button class="tick" aria-label="{{ _('Mark {title} as done', title=t.title) }}"></button>
       </form>
       <a class="task-body" href="/todo/{{ t.id }}">
-        <span class="task-title">{{ t.title }}</span>
+        <span class="task-title">{{ t.title|say if t.kind == 'meal_prep' else t.title }}</span>
         {% if t.due_date %}<span class="task-meta">{% if is_overdue(t) %}Overdue - {% endif %}{{ t.due_date }}{% if t.due_time %} {{ t.due_time }}{% endif %}{% if t.remind %} - reminder on{% endif %}</span>{% endif %}
         {% if t.meal_name %}<span class="task-meta">For {{ t.meal_name }}</span>{% endif %}
         {% if t.notes %}<span class="task-meta">{{ t.notes }}</span>{% endif %}
@@ -68,9 +68,9 @@
     <li class="task is-done">
       <form method="post" action="/todo/{{ t.id }}/done">
         <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="done" value="0">
-        <button class="tick is-on" aria-label="Mark {{ t.title }} as not done"></button>
+        <button class="tick is-on" aria-label="{{ _('Mark {title} as not done', title=t.title) }}"></button>
       </form>
-      <span class="task-body"><span class="task-title">{{ t.title }}</span></span>
+      <span class="task-body"><span class="task-title">{{ t.title|say if t.kind == 'meal_prep' else t.title }}</span></span>
     </li>
     {% endfor %}
   </ul>

@@ -163,6 +163,9 @@ Claude Code CLI under a Claude Pro subscription, not a metered API key).
 
 ## 8. Web app
 
+The pages are in English, Italian or Spanish (`web/i18n.py`, `web/locales/`): the language the person chose in the hub,
+else the browser's. The bot stays in English; recipe content keeps its own language setting.
+
 A mobile-first web app that shares the bot's database, so everything done in Telegram shows
 up on the web and the other way round. On the Pi it runs behind **Pineapple Hub** (in the
 [mini-pineapple](https://github.com/ShotaArveladze24/mini-pineapple) repo, `docs/PLATFORM.md`),

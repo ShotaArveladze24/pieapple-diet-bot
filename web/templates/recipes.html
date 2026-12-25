@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Recipes - Pieapple{% endblock %}
+{% block title %}Recipes{{ ' - Pieapple' }}{% endblock %}
 {% block content %}
 <header class="pagehead"><h1>Recipes</h1><p class="muted">{{ recipes|length }} in the library</p></header>
 <form method="get" action="/recipes" class="search" role="search">
@@ -29,6 +29,6 @@
   {% endfor %}
 </ul>
 {% else %}
-<p class="empty">{% if q %}No recipe matches "{{ q }}".{% else %}No recipes yet. Add one above, or send a weekly plan PDF to the bot.{% endif %}</p>
+<p class="empty">{% if q %}{{ _("No recipe matches “{q}”.", q=q) }}{% else %}No recipes yet. Add one above, or send a weekly plan PDF to the bot.{% endif %}</p>
 {% endif %}
 {% endblock %}

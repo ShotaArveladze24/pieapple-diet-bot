@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Groceries - Pieapple{% endblock %}
+{% block title %}Groceries{{ ' - Pieapple' }}{% endblock %}
 {% block content %}
 {% macro item(i) %}
 <li class="gitem{% if i.checked %} is-checked{% endif %}">
@@ -14,14 +14,14 @@
       {% if i.quantities %}<span class="gqty">{{ i.quantities|join(' + ') }}</span>{% endif %}
     </button>
   </form>
-  <details class="gmeals"><summary>Used in {{ i.meals|length }} meal{{ 's' if i.meals|length != 1 }}</summary>
+  <details class="gmeals"><summary>{{ _n("Used in {n} meal", "Used in {n} meals", i.meals|length) }}</summary>
     <ul class="plain">{% for m in i.meals %}<li>{{ m.dish }} <span class="muted">{{ m.date }}</span></li>{% endfor %}</ul>
   </details>
 </li>
 {% endmacro %}
 <header class="pagehead">
   <h1>Groceries</h1>
-  <p class="muted">{{ data.week_start }} to {{ data.week_end }} - {{ data.meal_count }} meal{{ 's' if data.meal_count != 1 }}</p>
+  <p class="muted">{{ data.week_start }} to {{ data.week_end }} - {{ _n("{n} meal", "{n} meals", data.meal_count) }}</p>
 </header>
 <div class="pager">
   <a class="btn btn-quiet" href="/grocery?week={{ prev_week }}">Previous week</a>

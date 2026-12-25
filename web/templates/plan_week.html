@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Week of {{ monday.strftime('%d %B') }} - Pieapple{% endblock %}
+{% block title %}Week of {{ dfmt(monday, '%d %B') }}{{ ' - Pieapple' }}{% endblock %}
 {% block content %}
 <header class="pagehead">
   <h1>Week</h1>
-  <p class="muted">{{ monday.strftime('%d %b') }} - {{ sunday.strftime('%d %b %Y') }}</p>
+  <p class="muted">{{ dfmt(monday, '%d %b') }} - {{ dfmt(sunday, '%d %b %Y') }}</p>
 </header>
 <div class="seg" role="tablist" aria-label="Plan view">
   <a href="/plan?day={{ today }}">Today</a>
@@ -18,7 +18,7 @@
   <li class="weekday{% if d.date == today_date %} is-today{% endif %}{% if d.off %} is-off{% endif %}">
     <a class="weekday-head" href="/plan?day={{ d.date.isoformat() }}">
       <span class="wd-num">{{ d.date.day }}</span>
-      <span class="wd-name">{{ d.date.strftime('%A') }}</span>
+      <span class="wd-name">{{ dfmt(d.date, '%A') }}</span>
       {% if d.off %}<span class="tag">Day off</span>{% endif %}
     </a>
     {% if d.meals %}

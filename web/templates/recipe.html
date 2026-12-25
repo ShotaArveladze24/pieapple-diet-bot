@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ recipe.name }} - Pieapple{% endblock %}
+{% block title %}{{ recipe.name }}{{ ' - Pieapple' }}{% endblock %}
 {% block content %}
 <p class="crumb"><a href="/recipes">All recipes</a></p>
 <header class="pagehead"><h1>{{ recipe.name }}</h1><p class="muted">Recipe {{ recipe.id }}</p></header>
@@ -10,14 +10,14 @@
   <fieldset>
     <legend>Names</legend>
     {% for code, label in langs %}
-    <label>{{ label }} <input type="text" name="name_{{ code }}" value="{{ recipe['name_' ~ code] or '' }}" maxlength="200"></label>
+    <label>{{ label|say }} <input type="text" name="name_{{ code }}" value="{{ recipe['name_' ~ code] or '' }}" maxlength="200"></label>
     {% endfor %}
   </fieldset>
 
   <fieldset>
     <legend>Links</legend>
     {% for code, label in langs %}
-    <label>{{ label }} link <input type="url" name="link_{{ code }}" value="{{ recipe['link_' ~ code] or '' }}" placeholder="https://"></label>
+    <label>{{ _("{language} link", language=_(label)) }} <input type="url" name="link_{{ code }}" value="{{ recipe['link_' ~ code] or '' }}" placeholder="https://"></label>
     {% endfor %}
   </fieldset>
 
@@ -36,7 +36,7 @@
     <label>Difficulty
       <select name="difficulty">
         <option value="">Not set</option>
-        {% for value, label in difficulty_labels.items() %}<option value="{{ value }}"{% if recipe.difficulty == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        {% for value, label in difficulty_labels.items() %}<option value="{{ value }}"{% if recipe.difficulty == value %} selected{% endif %}>{{ label|say }}</option>{% endfor %}
       </select>
     </label>
     <div class="grid2">
